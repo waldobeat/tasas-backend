@@ -44,18 +44,18 @@ const RateCard = forwardRef(({
                 result: 'tmpfile'
             });
 
-            if (Sharing.isAvailableAsync()) {
+            if (await Sharing.isAvailableAsync()) {
                 await Sharing.shareAsync(uri, {
                     mimeType: 'image/png',
                     dialogTitle: `Compartir Tasa ${title}`,
                     UTI: 'public.png'
                 });
             } else {
-                onShare(); // Fallback
+                onShare?.(title, displayRate); // Fallback
             }
         } catch (error) {
             console.error("Snapshot failed", error);
-            onShare(); // Fallback to text
+            onShare?.(title, displayRate); // Fallback to text
         }
     };
 
@@ -94,12 +94,15 @@ const RateCard = forwardRef(({
             ])
         );
 
+        let scrambleInterval = null;
+        let shimmerLoop = null;
+
         const timer = setTimeout(() => {
             animatePulse.start();
             animateBob.start();
 
             // Shimmer effect (sweeps across the card every few seconds)
-            Animated.loop(
+            shimmerLoop = Animated.loop(
                 Animated.sequence([
                     Animated.timing(shimmerAnim, {
                         toValue: 2,
@@ -109,16 +112,18 @@ const RateCard = forwardRef(({
                     }),
                     Animated.delay(3500) // Wait before next sweep
                 ])
-            ).start();
+            );
+            shimmerLoop.start();
 
             // Matrix Decryption Effect
             let iterations = 0;
-            const scrambleInterval = setInterval(() => {
+            scrambleInterval = setInterval(() => {
                 let randomNum = (Math.random() * 50).toFixed(2);
                 setScrambledRate(randomNum.toString());
                 iterations++;
                 if (iterations > 12) { // Stop after ~600ms
                     clearInterval(scrambleInterval);
+                    scrambleInterval = null;
                     setIsDecrypted(true);
                 }
             }, 50);
@@ -127,8 +132,11 @@ const RateCard = forwardRef(({
 
         return () => {
             clearTimeout(timer);
+            if (scrambleInterval) clearInterval(scrambleInterval);
+            if (shimmerLoop) shimmerLoop.stop();
             pulseAnim.stopAnimation();
             bobAnim.stopAnimation();
+            shimmerAnim.stopAnimation();
         };
     }, []);
 

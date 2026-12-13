@@ -8,6 +8,13 @@ const API_URL = 'https://tasas-backend.onrender.com/api/rates';
 const RATES_CACHE_KEY = 'rates_cache_v2';
 const CACHE_TTL = 15 * 60 * 1000; // 15 Minutos
 
+const toLocalDateKey = (d = new Date()) => {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+};
+
 export const useRates = () => {
     const [loading, setLoading] = useState(true);
     const [rates, setRates] = useState(null);
@@ -38,9 +45,10 @@ export const useRates = () => {
                     const { rates: cachedRates, timestamp } = JSON.parse(cached);
                     const age = Date.now() - timestamp;
 
-                    if (age < CACHE_TTL) {
-                        // We still check cache but don't setLoading(false) here.
-                        // History will take over shortly.
+                    if (age < CACHE_TTL && cachedRates) {
+                        setRates(prev => prev || cachedRates);
+                        const d = new Date(timestamp);
+                        setLastUpdated(prev => prev || d.toLocaleString('es-VE', { hour: 'numeric', minute: 'numeric', hour12: true }));
                         return;
                     }
                 }
@@ -49,8 +57,12 @@ export const useRates = () => {
             // 2. Si no hay caché o expiró (o forzamos), buscar del servidor
             const response = await axios.get(API_URL, { timeout: 30000 });
             const newRates = response.data.rates;
-
-            // Consistency is now handled by the history-based 7 AM logic.
+            if (newRates) {
+                setRates(prev => forceRefresh ? newRates : (prev || newRates));
+                if (newRates?.bdv?.value_date) {
+                    setValueDate(prev => prev || newRates.bdv.value_date);
+                }
+            }
 
             if (response.data.timestamp) {
                 const d = new Date(response.data.timestamp);
@@ -65,8 +77,6 @@ export const useRates = () => {
 
         } catch (e) {
             console.log('Error fetching rates:', e);
-        } finally {
-            // No setLoading(false) here either.
         }
     }
 
@@ -82,8 +92,7 @@ export const useRates = () => {
 
     const onRefresh = async () => {
         setRefreshing(true);
-        await fetchRates(true);
-        await fetchHistory();
+        await Promise.all([fetchRates(true), fetchHistory()]);
         setRefreshing(false);
     };
 
@@ -91,17 +100,16 @@ export const useRates = () => {
     useEffect(() => {
         if (!history || history.length === 0) return;
 
-        // --- 7:00 AM Logic ---
+        // --- 7:00 AM Logic (local time) ---
         const now = new Date();
         const currentHour = now.getHours();
-        let effectiveToday = now.toISOString().split('T')[0];
+        let effectiveDateObj = new Date(now);
 
         // If before 7 AM, we are still on the "previous" active date in terms of market opening
         if (currentHour < 7) {
-            const d = new Date(now);
-            d.setDate(d.getDate() - 1);
-            effectiveToday = d.toISOString().split('T')[0];
+            effectiveDateObj.setDate(effectiveDateObj.getDate() - 1);
         }
+        const effectiveToday = toLocalDateKey(effectiveDateObj);
 
         // Find latest where date <= effectiveToday
         const activeItem = [...history]

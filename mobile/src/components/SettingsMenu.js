@@ -1,6 +1,8 @@
-import React from 'react';
-import { Modal, TouchableOpacity, View, Text, ScrollView, Switch } from 'react-native';
+import React, { useState } from 'react';
+import { Modal, TouchableOpacity, View, Text, ScrollView, Switch, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Constants from 'expo-constants';
+import * as Updates from 'expo-updates';
 import { scale, moderateScale, THEMES } from '../styles/theme';
 
 const SettingsMenu = ({
@@ -14,8 +16,31 @@ const SettingsMenu = ({
     changeTheme,
     setActiveModule,
     onOpenPrivacy,
+    onCheckUpdates,
     theme
 }) => {
+    const [checkingUpdate, setCheckingUpdate] = useState(false);
+    const appVersion = Constants.expoConfig?.version || '1.0.3';
+    const updateChannel = Updates.channel || 'default';
+
+    const handleManualUpdateCheck = async () => {
+        if (!onCheckUpdates || checkingUpdate) return;
+        setCheckingUpdate(true);
+        try {
+            const res = await onCheckUpdates();
+            if (res?.status === 'up_to_date') {
+                Alert.alert('Actualizado', 'Ya tienes la última versión disponible.');
+            } else if (res?.status === 'dev') {
+                Alert.alert('Modo desarrollo', 'Las actualizaciones OTA solo se ejecutan en builds compilados (APK).');
+            } else if (res?.status === 'error') {
+                Alert.alert('Sin respuesta', 'No se pudo comprobar si hay actualizaciones.');
+            } else if (res?.status === 'updated') {
+                onClose?.();
+            }
+        } finally {
+            setCheckingUpdate(false);
+        }
+    };
     return (
         <Modal visible={visible} animationType="slide" transparent>
             <TouchableOpacity
@@ -83,6 +108,22 @@ const SettingsMenu = ({
                                     ))}
                                 </View>
                             </View>
+
+                            <TouchableOpacity
+                                onPress={handleManualUpdateCheck}
+                                disabled={checkingUpdate}
+                                style={{ flexDirection: 'row', alignItems: 'center', padding: scale(12), borderBottomWidth: 1, borderBottomColor: activeColors.border }}
+                            >
+                                <Ionicons name="cloud-download-outline" size={18} color={theme.primary} style={{ marginRight: 12 }} />
+                                <View style={{ flex: 1 }}>
+                                    <Text style={{ color: activeColors.textDark, fontWeight: '600' }}>
+                                        {checkingUpdate ? 'Buscando actualización...' : 'Buscar actualización'}
+                                    </Text>
+                                    <Text style={{ color: activeColors.secondary, fontSize: 11 }}>
+                                        v{appVersion} · Canal: {updateChannel}
+                                    </Text>
+                                </View>
+                            </TouchableOpacity>
 
                             <TouchableOpacity
                                 onPress={() => { onOpenPrivacy(); onClose(); }}

@@ -208,5 +208,45 @@
         }
       }
     }
+  },
+  {
+    "timestamp": "2026-12-13T22:52:37.501Z",
+    "date": "2026-12-15",
+    "value_date": "Martes, 15 Diciembre 2026",
+    "rates": {
+      "bdv": {
+        "usd": {
+          "rate": 939.5581
+        },
+        "eur": {
+          "rate": 1013.58588269
+        }
+      },
+      "binance": {
+        "usd": {
+          "rate": 1086.8398000000002
+        }
+      }
+    }
+  },
+  {
+    "timestamp": "2026-12-13T23:08:00.372Z",
+    "date": "2026-12-13",
+    "value_date": "Martes, 15 Diciembre 2026",
+    "rates": {
+      "bdv": {
+        "usd": {
+          "rate": 939.5581
+        },
+        "eur": {
+          "rate": 1013.58588269
+        }
+      },
+      "binance": {
+        "usd": {
+          "rate": 1085.9868000000001
+        }
+      }
+    }
   }
 ]

@@ -41,6 +41,38 @@ export default function App() {
   const progressAnim = useRef(new Animated.Value(0)).current;
   const auroraAnim = useRef(new Animated.Value(0)).current;
 
+  const checkAndFetchOTA = useCallback(async (manual = false) => {
+    if (__DEV__) {
+      return { status: 'dev' };
+    }
+    try {
+      const update = await Updates.checkForUpdateAsync();
+      if (update.isAvailable) {
+        setShowUpdateModal(true);
+        setIsDownloading(true);
+        setIsUpdatePending(false);
+        setDownloadProgress(0.35);
+        progressAnim.setValue(0.35);
+
+        await Updates.fetchUpdateAsync();
+
+        setDownloadProgress(1);
+        Animated.timing(progressAnim, { toValue: 1, duration: 400, useNativeDriver: false }).start();
+        setIsDownloading(false);
+        setIsUpdatePending(true);
+        return { status: 'updated' };
+      }
+      return { status: 'up_to_date' };
+    } catch (e) {
+      console.log("Update check error:", e);
+      setIsDownloading(false);
+      if (manual) {
+        setShowUpdateModal(false);
+      }
+      return { status: 'error', message: e?.message };
+    }
+  }, [progressAnim]);
+
   useEffect(() => {
     (async () => {
       const [pPrivacy, pCookies, savedTheme, savedDarkMode] = await Promise.all([
@@ -56,31 +88,13 @@ export default function App() {
       if (savedTheme && THEMES[savedTheme]) setActiveThemeKey(savedTheme);
       if (savedDarkMode !== null) setDarkMode(savedDarkMode === 'true');
 
-      if (!__DEV__) {
-        try {
-          const update = await Updates.checkForUpdateAsync();
-          if (update.isAvailable) {
-            setShowUpdateModal(true);
-            setIsDownloading(true);
-            await Promise.all([
-              Updates.fetchUpdateAsync(),
-              new Promise(resolve => setTimeout(resolve, 5000))
-            ]);
-            setDownloadProgress(1);
-            Animated.timing(progressAnim, { toValue: 1, duration: 500, useNativeDriver: false }).start();
-            setIsDownloading(false);
-            setIsUpdatePending(true);
-          }
-        } catch (e) {
-          console.log("Update check error:", e);
-        }
-      }
+      checkAndFetchOTA(false);
     })();
 
     Animated.loop(
       Animated.timing(auroraAnim, { toValue: 1, duration: 20000, useNativeDriver: true })
     ).start();
-  }, []);
+  }, [checkAndFetchOTA]);
 
   const onSplashFinish = useCallback(async () => {
     setIsAppReady(true);
@@ -149,7 +163,7 @@ export default function App() {
 
         <Animated.View style={{
           position: 'absolute', top: -100, left: -100, width: 300, height: 300,
-          borderRadius: 150, backgroundColor: currentTheme.primary, opacity: 0.15, filter: 'blur(50px)',
+          borderRadius: 150, backgroundColor: currentTheme.primary, opacity: 0.12,
           transform: [
             { scale: auroraAnim.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1.5, 2, 1.5] }) },
             { translateX: auroraAnim.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 50, 0] }) }
@@ -157,7 +171,7 @@ export default function App() {
         }} />
         <Animated.View style={{
           position: 'absolute', top: 200, right: -150, width: 400, height: 400,
-          borderRadius: 200, backgroundColor: currentTheme.secondary, opacity: 0.1, filter: 'blur(60px)',
+          borderRadius: 200, backgroundColor: currentTheme.secondary, opacity: 0.08,
           transform: [
             { scale: auroraAnim.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1.2, 1.6, 1.2] }) },
             { translateY: auroraAnim.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, -60, 0] }) }
@@ -239,6 +253,7 @@ export default function App() {
           changeTheme={changeTheme}
           theme={currentTheme}
           onOpenPrivacy={() => setShowPrivacy(true)}
+          onCheckUpdates={() => checkAndFetchOTA(true)}
         />
 
         <PrivacyModal

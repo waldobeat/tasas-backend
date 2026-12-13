@@ -1,5 +1,5 @@
 const cache = {};
-const TTL = 60 * 60 * 1000; // 1 hour cache
+const DEFAULT_TTL = 10 * 60 * 1000; // 10 minutes default cache
 
 function get(key) {
     const item = cache[key];
@@ -9,11 +9,17 @@ function get(key) {
     return null;
 }
 
-function set(key, value) {
+function getStale(key) {
+    const item = cache[key];
+    return item ? item.value : null;
+}
+
+function set(key, value, ttlMs = DEFAULT_TTL) {
     cache[key] = {
         value,
-        expiry: Date.now() + TTL
+        expiry: Date.now() + ttlMs,
+        updatedAt: Date.now()
     };
 }
 
-module.exports = { get, set };
+module.exports = { get, getStale, set };

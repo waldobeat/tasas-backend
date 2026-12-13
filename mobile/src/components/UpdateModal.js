@@ -1,8 +1,7 @@
 import React, { useEffect, useRef } from 'react';
-import { Modal, View, Text, Animated, ActivityIndicator, TouchableOpacity, Dimensions } from 'react-native';
+import { Modal, View, Text, Animated, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-
-const { width } = Dimensions.get('window');
+import * as Updates from 'expo-updates';
 
 const UpdateModal = ({
     visible,
@@ -128,9 +127,10 @@ const UpdateModal = ({
                         <TouchableOpacity
                             onPress={async () => {
                                 try {
-                                    await require('expo-updates').reloadAsync();
+                                    await Updates.reloadAsync();
                                 } catch (e) {
                                     console.log("Manual reload failed:", e);
+                                    onClose?.();
                                 }
                             }}
                             style={{

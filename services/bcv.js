@@ -24,21 +24,26 @@ async function getBCVRate() {
         const eurRaw = $('#euro strong').text().trim();
 
         // Extraer Fecha Valor
-        let fechaValor = $('.pull-right.dinpro.center').text().trim();
+        let fechaValor = $('.pull-right.dinpro.center').text().replace(/\s+/g, ' ').trim();
         if (!fechaValor) {
             const wholeText = $('#block-views-tasas-del-sistema-de-mercado-de-cambio-block').text();
             // Regex para: Día, DD Mes YYYY (con posibles espacios extra)
-            const dateMatch = wholeText.match(/[a-zA-Záéíóú]+,\s+\d{2}\s+[a-zA-Z]+\s+\d{4}/);
+            const dateMatch = wholeText.match(/[a-zA-ZáéíóúÁÉÍÓÚñÑ]+,\s+\d{1,2}\s+[a-zA-Z]+\s+\d{4}/);
             if (dateMatch) {
-                fechaValor = dateMatch[0].replace(/\s+/g, ' '); // Normalizar espacios
+                fechaValor = dateMatch[0].replace(/\s+/g, ' ').trim(); // Normalizar espacios
             }
         }
-        fechaValor = fechaValor.replace('Fecha Valor:', '').trim();
+        fechaValor = fechaValor.replace(/Fecha Valor:\s*/i, '').replace(/\s+/g, ' ').trim();
 
         if (usdRaw && eurRaw) {
             // Convertir "36,1234" a 36.1234
             const usdVal = parseFloat(usdRaw.replace(/\./g, '').replace(',', '.'));
             const eurVal = parseFloat(eurRaw.replace(/\./g, '').replace(',', '.'));
+
+            if (!Number.isFinite(usdVal) || !Number.isFinite(eurVal) || usdVal <= 0 || eurVal <= 0) {
+                console.warn('[BCV] Invalid numeric values parsed:', { usdRaw, eurRaw });
+                return null;
+            }
 
             return {
                 source: 'Banco Central de Venezuela',
@@ -51,7 +56,7 @@ async function getBCVRate() {
                     rate: eurVal
                 },
                 last_updated: new Date().toISOString(),
-                value_date: fechaValor // Nueva propiedad
+                value_date: fechaValor
             };
         }
         return null;

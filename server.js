@@ -3,21 +3,24 @@ const cors = require('cors');
 const fs = require('fs');
 const path = require('path');
 const dns = require('dns');
-dns.setServers(['8.8.8.8', '8.8.4.4']); // Google Public DNS
-console.log(`[DEBUG] Intentando cargar .env desde: ${path.join(__dirname, '.env')}`);
+try {
+    dns.setServers(['8.8.8.8', '8.8.4.4']);
+} catch (e) {
+    console.warn('Could not override DNS servers:', e.message);
+}
+
 const result = require('dotenv').config({ path: path.join(__dirname, '.env') });
 if (result.error) {
-    console.error(`[DEBUG] Error cargando .env: ${result.error.message}`);
+    console.log('ℹ️ .env no encontrado; usando variables de entorno o valores por defecto.');
 } else {
     console.log(`[DEBUG] .env cargado con éxito. Variables encontradas: ${Object.keys(result.parsed || {}).length}`);
-    console.log(`[DEBUG] ONESIGNAL_APP_ID: ${process.env.ONESIGNAL_APP_ID ? 'OK' : 'MISSING'}`);
 }
 
 const { setupCronJobs } = require('./services/cronService');
-// const { setupDebtScheduler } = require('./services/schedulerService');
 const rateRoutes = require('./routes/rateRoutes');
-// Connect to Database
 const connectDB = require('./config/db');
+const { broadcastNotification, saveToken } = require('./utils/pushNotifications');
+
 connectDB();
 
 const app = express();
@@ -26,17 +29,16 @@ const PORT = process.env.PORT || 5000;
 app.use(cors());
 app.use(express.json());
 
-// Start Schedulers
-setupCronJobs();
-
-// Mount Routes
-// Rutas de Tasas (Únicas necesarias)
-app.get('/api/version', (req, res) => res.json({ version: '1.2', timestamp: new Date().toISOString() }));
+// Mount Routes (Tasas)
+app.get('/api/version', (req, res) => res.json({ version: '1.3', timestamp: new Date().toISOString() }));
+app.get('/api/health', (req, res) => res.json({
+    status: 'ok',
+    uptimeSeconds: Math.floor(process.uptime()),
+    timestamp: new Date().toISOString()
+}));
 
 console.log('✅ Mounting rateRoutes at /api');
 app.use('/api', rateRoutes);
-
-const { broadcastNotification } = require('./utils/pushNotifications');
 
 // Test Push Endpoint
 app.post('/api/test-push', async (req, res) => {
@@ -66,18 +68,23 @@ app.post('/api/register-token', (req, res) => {
 
 const STATS_FILE = path.join(__dirname, 'stats.json');
 
+const readStatsSafe = () => {
+    try {
+        if (fs.existsSync(STATS_FILE)) {
+            return JSON.parse(fs.readFileSync(STATS_FILE, 'utf8'));
+        }
+    } catch (e) {
+        console.warn('Error reading stats.json:', e.message);
+    }
+    return { apk_downloads: 0 };
+};
+
 // Download tracking endpoint
 app.get('/api/download', (req, res) => {
     try {
-        const offset = parseInt(process.env.DOWNLOAD_OFFSET || '0', 10);
-        let stats = { apk_downloads: 0 };
-        if (fs.existsSync(STATS_FILE)) {
-            stats = JSON.parse(fs.readFileSync(STATS_FILE, 'utf8'));
-        }
+        const stats = readStatsSafe();
         stats.apk_downloads = (stats.apk_downloads || 0) + 1;
         fs.writeFileSync(STATS_FILE, JSON.stringify(stats, null, 2));
-
-        // Redirect to the actual APK file
         res.redirect('/downloads/app.apk');
     } catch (error) {
         console.error('Error tracking download:', error);
@@ -89,12 +96,7 @@ app.get('/api/download', (req, res) => {
 app.get('/api/download-stats', (req, res) => {
     try {
         const offset = parseInt(process.env.DOWNLOAD_OFFSET || '0', 10);
-        let stats = { apk_downloads: 0 };
-        if (fs.existsSync(STATS_FILE)) {
-            stats = JSON.parse(fs.readFileSync(STATS_FILE, 'utf8'));
-        }
-
-        // Return total = file count + environment offset
+        const stats = readStatsSafe();
         res.json({
             apk_downloads: (stats.apk_downloads || 0) + offset
         });
@@ -111,9 +113,9 @@ app.use('/api', (req, res) => {
     res.status(404).json({ error: 'Ruta no encontrada' });
 });
 
-// Start Background Tasks (Simplified)
+// Start Background Tasks (once)
 setupCronJobs();
 
 app.listen(PORT, '0.0.0.0', () => {
-    console.log(`🚀 NUCLEAR SERVER running on port ${PORT}`);
+    console.log(`🚀 LA TASA SERVER running on http://localhost:${PORT}`);
 });

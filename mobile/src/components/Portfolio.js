@@ -5,6 +5,13 @@ import { Dimensions } from 'react-native';
 
 const screenWidth = Dimensions.get('window').width;
 
+const toLocalDateKey = (d) => {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+};
+
 const Portfolio = ({ activeColors, history, theme }) => {
     const [selectedPoint, setSelectedPoint] = React.useState(null);
 
@@ -12,48 +19,43 @@ const Portfolio = ({ activeColors, history, theme }) => {
     const processData = () => {
         if (!history || history.length === 0) return { items: [], max: 0, min: 0 };
 
-        // Ensure we have data and sort it just in case, though usually comes sorted
-        // API returns: [{ rates: { bdv: { usd: { rate: ... } } }, date: "YYYY-MM-DD", ... }]
-
-        // --- 7:00 AM Logic ---
+        // --- 7:00 AM Logic (local time) ---
         const now = new Date();
         const currentHour = now.getHours();
-        let effectiveToday = now.toISOString().split('T')[0];
+        const effectiveDateObj = new Date(now);
         if (currentHour < 7) {
-            const d = new Date(now);
-            d.setDate(d.getDate() - 1);
-            effectiveToday = d.toISOString().split('T')[0];
+            effectiveDateObj.setDate(effectiveDateObj.getDate() - 1);
         }
-
+        const effectiveToday = toLocalDateKey(effectiveDateObj);
 
         // --- Monday Logic ---
-        // Calculate the date of the most recent Monday
         const getMonday = (d) => {
-            d = new Date(d);
-            const day = d.getDay();
-            const diff = d.getDate() - day + (day === 0 ? -6 : 1); // adjust when day is sunday
-            return new Date(d.setDate(diff));
-        }
+            const copy = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+            const day = copy.getDay();
+            const diff = copy.getDate() - day + (day === 0 ? -6 : 1);
+            copy.setDate(diff);
+            return copy;
+        };
 
+        // --- Sort & Deduplication Logic ---
+        const sortedHistory = [...history].sort((a, b) => {
+            const da = a.date || a.timestamp || '';
+            const db = b.date || b.timestamp || '';
+            return da.localeCompare(db);
+        });
 
-        // --- Deduplication Logic ---
-        // Create a map to keep only the latest entry per date
         const uniqueDataMap = new Map();
-        history.forEach(item => {
+        sortedHistory.forEach(item => {
             const dateSource = item.date || (item.timestamp ? item.timestamp.split('T')[0] : null);
             if (dateSource) {
-                // By setting it repeatedly, we keep the last one found in the array (assuming chronological order)
-                // If history is not sorted, we might need to sort first, but usually API sends sorted.
                 uniqueDataMap.set(dateSource, item);
             }
         });
 
         const uniqueHistory = Array.from(uniqueDataMap.values());
 
-        // --- Monday Logic ---
-        // Calculate the date of the most recent Monday
-        const mondayDate = getMonday(new Date(effectiveToday));
-        const mondayString = mondayDate.toISOString().split('T')[0];
+        const mondayDate = getMonday(effectiveDateObj);
+        const mondayString = toLocalDateKey(mondayDate);
 
         // Filter: Date >= Monday AND Date <= EffectiveToday
         let data = uniqueHistory
@@ -190,9 +192,11 @@ const Portfolio = ({ activeColors, history, theme }) => {
                             }}
                             onDataPointClick={({ value, index }) => {
                                 const item = chartData.items[index];
-                                setSelectedPoint({ value: value.toFixed(2), label: item.label, date: item.fullDate });
+                                if (item) {
+                                    setSelectedPoint({ value: value.toFixed(2), label: item.label, date: item.fullDate });
+                                }
                             }}
-                            bezier
+                            bezier={chartData.items.length > 1}
                             style={{
                                 marginVertical: 8,
                                 borderRadius: 16

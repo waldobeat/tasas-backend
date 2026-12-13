@@ -5,7 +5,7 @@ const ONESIGNAL_APP_ID = process.env.ONESIGNAL_APP_ID;
 const ONESIGNAL_REST_API_KEY = process.env.ONESIGNAL_REST_API_KEY;
 
 if (!ONESIGNAL_APP_ID || !ONESIGNAL_REST_API_KEY) {
-    console.error("❌ ERROR: OneSignal credentials missing. Check your .env file.");
+    console.log("ℹ️ OneSignal credentials not configured; push broadcasts disabled.");
 }
 
 // OneSignal maneja el registro automáticamente en el SDK, no necesitamos guardar tokens locales

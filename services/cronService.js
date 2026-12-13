@@ -6,42 +6,62 @@ const { getBinanceRate } = require('./binance');
 const { broadcastNotification } = require('../utils/pushNotifications');
 
 const HISTORY_FILE = path.join(__dirname, '../history.json');
+let jobsInitialized = false;
+
+const getCaracasDateKey = (date = new Date()) => {
+    try {
+        return new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'America/Caracas',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+        }).format(date);
+    } catch {
+        return date.toISOString().split('T')[0];
+    }
+};
+
+const readHistorySafe = () => {
+    if (!fs.existsSync(HISTORY_FILE)) return [];
+    try {
+        const parsed = JSON.parse(fs.readFileSync(HISTORY_FILE, 'utf8'));
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+        console.warn('⚠️ Could not parse history.json, starting fresh:', e.message);
+        return [];
+    }
+};
 
 const checkAndLogRate = async (forceBCV = false) => {
     console.log(`⏰ [${new Date().toLocaleTimeString('es-VE', { timeZone: "America/Caracas" })}] Checking for Rate Updates... (BCV Force: ${forceBCV})`);
     try {
-        // Fetch rates. If not forcing BCV, we can skip it to save resources/bandwidth if desired, 
-        // but the requirement is "Recolección BCV a cada 1 hora".
-        // Let's optimize: only fetch BCV if forceBCV is true or if it's been ~1 hour.
-
         const [bcvData, binanceData] = await Promise.all([
             forceBCV ? getBCVRate().catch(e => { console.error("BCV Fetch Error:", e.message); return null; }) : Promise.resolve(null),
             getBinanceRate().catch(e => { console.error("Binance Fetch Error:", e.message); return null; })
         ]);
 
-        // Load existing history
-        let history = [];
-        if (fs.existsSync(HISTORY_FILE)) {
-            history = JSON.parse(fs.readFileSync(HISTORY_FILE, 'utf8'));
-        }
+        let history = readHistorySafe();
         const lastEntry = history.length > 0 ? history[history.length - 1] : null;
 
         const newBinanceRate = binanceData ? binanceData.rate : 0;
-        const lastBinanceRate = lastEntry && lastEntry.rates && lastEntry.rates.binance ? lastEntry.rates.binance.usd.rate : 0;
+        const lastBinanceRate = lastEntry?.rates?.binance?.usd?.rate || 0;
         const binanceChanged = newBinanceRate > 0 && Math.abs(newBinanceRate - lastBinanceRate) > 0.001;
 
         let shouldUpdate = binanceChanged;
         let bcvUpdated = false;
 
-        const updateEntry = { ...lastEntry } || {
-            timestamp: new Date().toISOString(),
-            date: new Date().toISOString().split('T')[0],
-            rates: {}
-        };
+        const todayKey = getCaracasDateKey();
+        const updateEntry = lastEntry
+            ? { ...lastEntry, rates: { ...(lastEntry.rates || {}) } }
+            : {
+                timestamp: new Date().toISOString(),
+                date: todayKey,
+                rates: {}
+            };
 
         if (bcvData && bcvData.usd && bcvData.usd.rate) {
             const newBCVRate = bcvData.usd.rate;
-            const lastBCVRate = lastEntry && lastEntry.rates && lastEntry.rates.bdv ? lastEntry.rates.bdv.usd.rate : 0;
+            const lastBCVRate = lastEntry?.rates?.bdv?.usd?.rate || 0;
             const lastValueDate = lastEntry ? lastEntry.value_date : '';
             const valueDateChanged = bcvData.value_date && bcvData.value_date !== lastValueDate;
             const bcvChanged = Math.abs(newBCVRate - lastBCVRate) > 0.0001;
@@ -67,10 +87,8 @@ const checkAndLogRate = async (forceBCV = false) => {
         if (shouldUpdate) {
             updateEntry.timestamp = new Date().toISOString();
 
-            // Manage history logic (Overwrite if same day or push)
-            let dateKey = updateEntry.date || new Date().toISOString().split('T')[0];
+            let dateKey = todayKey;
             if (bcvData && bcvData.value_date) {
-                // Extract dateKey from value_date logic ... (keeping original logic for consistency)
                 const months = { 'enero': '01', 'febrero': '02', 'marzo': '03', 'abril': '04', 'mayo': '05', 'junio': '06', 'julio': '07', 'agosto': '08', 'septiembre': '09', 'octubre': '10', 'noviembre': '11', 'diciembre': '12' };
                 try {
                     const parts = (bcvData.value_date.split(',')[1]?.trim() || bcvData.value_date).split(/\s+/);
@@ -91,8 +109,7 @@ const checkAndLogRate = async (forceBCV = false) => {
             if (history.length > 100) history = history.slice(-100);
             fs.writeFileSync(HISTORY_FILE, JSON.stringify(history, null, 2));
 
-            // Notify only if BCV updated
-            if (bcvUpdated) {
+            if (bcvUpdated && process.env.ONESIGNAL_APP_ID && process.env.ONESIGNAL_REST_API_KEY) {
                 const title = "🔔 ¡El Dólar BCV ha cambiado!";
                 const body = `Nueva Tasa: ${updateEntry.rates.bdv.usd.rate} VES/USD\nFecha Valor: ${updateEntry.value_date}`;
                 await broadcastNotification(title, body, { rate: updateEntry.rates.bdv.usd.rate });
@@ -107,21 +124,27 @@ const checkAndLogRate = async (forceBCV = false) => {
 };
 
 const setupCronJobs = () => {
+    if (jobsInitialized) {
+        console.log('ℹ️ Cron jobs already initialized, skipping duplicate setup.');
+        return;
+    }
+    jobsInitialized = true;
+
     const timezone = "America/Caracas";
 
     // 1. Binance Check: every 2 minutes
     cron.schedule('*/2 * * * *', async () => {
-        await checkAndLogRate(false); // Only Binance normally
+        await checkAndLogRate(false);
     }, { scheduled: true, timezone });
 
     // 2. BCV Check: every hour at minute 0
     cron.schedule('0 * * * *', async () => {
         console.log("🕒 Hourly BCV sync triggered...");
-        await checkAndLogRate(true); // Force BCV check
+        await checkAndLogRate(true);
     }, { scheduled: true, timezone });
 
     // Initial run (Force both)
     checkAndLogRate(true);
 };
 
-module.exports = { setupCronJobs };
+module.exports = { setupCronJobs, checkAndLogRate };
