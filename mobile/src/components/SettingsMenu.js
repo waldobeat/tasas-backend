@@ -20,7 +20,7 @@ const SettingsMenu = ({
     theme
 }) => {
     const [checkingUpdate, setCheckingUpdate] = useState(false);
-    const appVersion = Constants.expoConfig?.version || '1.0.3';
+    const appVersion = Constants.expoConfig?.version || '1.0.0';
     const updateChannel = Updates.channel || 'default';
 
     const handleManualUpdateCheck = async () => {
