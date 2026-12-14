@@ -450,6 +450,15 @@ export default function App() {
             theme={currentTheme}
           />
 
+          <BottomNav
+            activeTab={activeTab}
+            onSelectTab={setActiveTab}
+            activeColors={activeColors}
+            theme={currentTheme}
+            alertsCount={alerts.length}
+            hasTriggeredTarget={Boolean(triggeredTarget)}
+          />
+
           <ScrollView
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
@@ -531,15 +540,6 @@ export default function App() {
             )}
           </ScrollView>
         </SafeAreaView>
-
-        <BottomNav
-          activeTab={activeTab}
-          onSelectTab={setActiveTab}
-          activeColors={activeColors}
-          theme={currentTheme}
-          alertsCount={alerts.length}
-          hasTriggeredTarget={Boolean(triggeredTarget)}
-        />
 
         {/* Boton flotante con avatar caricatura de Manguangua IA (oculto en Finanzas donde ya tiene su boton integrado) */}
         {activeTab !== 'finance' && (
@@ -722,8 +722,8 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 14,
-    paddingTop: 12,
-    paddingBottom: 112,
+    paddingTop: 8,
+    paddingBottom: 92,
   },
   dateBar: {
     fontSize: 11.5,
@@ -733,7 +733,7 @@ const styles = StyleSheet.create({
   },
   cookieBanner: {
     position: 'absolute',
-    bottom: 78,
+    bottom: 20,
     left: 14,
     right: 14,
     backgroundColor: 'rgba(15, 23, 42, 0.96)',
@@ -765,7 +765,7 @@ const styles = StyleSheet.create({
   manguanguaFabWrap: {
     position: 'absolute',
     right: 16,
-    bottom: 90,
+    bottom: 24,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
