@@ -12,7 +12,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import { formatNumber } from '../utils/helpers';
-import FinanceComingSoonCard from './FinanceComingSoonCard';
 
 const RATE_DEFS = {
     'bcv-usd': { label: 'USD BCV', short: 'USD', symbol: '$', color: '#38BDF8' },
@@ -22,7 +21,6 @@ const RATE_DEFS = {
 
 function sanitizeDecimalInput(text) {
     if (!text) return '';
-    // Keep digits, dots and commas; normalize comma to dot internally for clean decimals
     let cleaned = text.replace(/[^0-9.,]/g, '').replace(/,/g, '.');
     const parts = cleaned.split('.');
     if (parts.length > 2) {
@@ -85,7 +83,6 @@ const ConverterTab = ({ rates, selectedKey = 'bcv-usd', initialAmount = '', valu
         }
     }, [initialAmount, activeRate]);
 
-    // Sync the opposite field whenever rate or active input changes
     useEffect(() => {
         if (activeRate <= 0) return;
         if (activeField === 'foreign') {
@@ -120,15 +117,6 @@ const ConverterTab = ({ rates, selectedKey = 'bcv-usd', initialAmount = '', valu
         } else {
             setActiveField('foreign');
             foreignInputRef.current?.focus();
-        }
-    };
-
-    const handlePreset = (valStr) => {
-        Keyboard.dismiss();
-        if (activeField === 'ves') {
-            handleVesChange(valStr);
-        } else {
-            handleForeignChange(valStr);
         }
     };
 
@@ -168,13 +156,9 @@ const ConverterTab = ({ rates, selectedKey = 'bcv-usd', initialAmount = '', valu
         } catch {}
     };
 
-    const presets = activeField === 'ves'
-        ? ['500', '1000', '5000', '10000', '50000']
-        : ['1', '5', '10', '20', '50', '100'];
-
     return (
         <View style={styles.container}>
-            {/* Segmented Pill Selector */}
+            {/* Simple Rate Selector */}
             <View style={[styles.segmented, { backgroundColor: surface, borderColor: border }]}>
                 {Object.entries(RATE_DEFS).map(([key, def]) => {
                     const active = key === activeKey;
@@ -195,7 +179,7 @@ const ConverterTab = ({ rates, selectedKey = 'bcv-usd', initialAmount = '', valu
                 })}
             </View>
 
-            {/* Bidirectional Native-Keyboard Converter Card */}
+            {/* Clean Bidirectional Converter */}
             <View ref={receiptRef} collapsable={false} style={[styles.card, { backgroundColor: surface, borderColor: border }]}>
                 <View style={styles.cardTop}>
                     <Text style={[styles.rateInfo, { color: textSub }]}>
@@ -206,7 +190,7 @@ const ConverterTab = ({ rates, selectedKey = 'bcv-usd', initialAmount = '', valu
                     ) : null}
                 </View>
 
-                {/* Foreign Currency Native Numeric Input */}
+                {/* Foreign Input */}
                 <TouchableOpacity
                     activeOpacity={1}
                     onPress={() => foreignInputRef.current?.focus()}
@@ -221,7 +205,7 @@ const ConverterTab = ({ rates, selectedKey = 'bcv-usd', initialAmount = '', valu
                 >
                     <View style={{ flex: 1 }}>
                         <Text style={[styles.boxLabel, { color: focusedField === 'foreign' ? meta.color : textSub }]}>
-                            Monto en {meta.label} · toca para escribir
+                            {meta.label}
                         </Text>
                         <View style={styles.inputValueRow}>
                             <Text style={[styles.currencyPrefix, { color: meta.color }]}>{meta.symbol}</Text>
@@ -237,24 +221,16 @@ const ConverterTab = ({ rates, selectedKey = 'bcv-usd', initialAmount = '', valu
                                 inputMode="decimal"
                                 returnKeyType="done"
                                 onSubmitEditing={() => Keyboard.dismiss()}
-                                selectTextOnFocus={false}
                                 style={[styles.nativeInput, { color: textMain }]}
                             />
                         </View>
                     </View>
-                    <View style={styles.rightControls}>
-                        {foreignText.length > 0 && (
-                            <TouchableOpacity onPress={handleClear} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} style={styles.clearIconBtn}>
-                                <Ionicons name="close-circle" size={18} color={textSub} />
-                            </TouchableOpacity>
-                        )}
-                        <View style={[styles.unitBadge, { backgroundColor: surface }]}>
-                            <Text style={[styles.unitText, { color: meta.color }]}>{meta.short}</Text>
-                        </View>
+                    <View style={[styles.unitBadge, { backgroundColor: surface }]}>
+                        <Text style={[styles.unitText, { color: meta.color }]}>{meta.short}</Text>
                     </View>
                 </TouchableOpacity>
 
-                {/* Center Swap Indicator */}
+                {/* Swap Button */}
                 <View style={styles.swapAnchor}>
                     <TouchableOpacity
                         onPress={handleSwapFocus}
@@ -265,7 +241,7 @@ const ConverterTab = ({ rates, selectedKey = 'bcv-usd', initialAmount = '', valu
                     </TouchableOpacity>
                 </View>
 
-                {/* Bolívares (VES) Native Numeric Input */}
+                {/* Bolívares Input */}
                 <TouchableOpacity
                     activeOpacity={1}
                     onPress={() => vesInputRef.current?.focus()}
@@ -280,7 +256,7 @@ const ConverterTab = ({ rates, selectedKey = 'bcv-usd', initialAmount = '', valu
                 >
                     <View style={{ flex: 1 }}>
                         <Text style={[styles.boxLabel, { color: focusedField === 'ves' ? '#34D399' : textSub }]}>
-                            Equivalente en Bolívares · toca para escribir
+                            Bolívares
                         </Text>
                         <View style={styles.inputValueRow}>
                             <Text style={[styles.currencyPrefix, { color: '#34D399', fontSize: 18 }]}>Bs</Text>
@@ -304,34 +280,9 @@ const ConverterTab = ({ rates, selectedKey = 'bcv-usd', initialAmount = '', valu
                         <Text style={[styles.unitText, { color: '#34D399' }]}>VES</Text>
                     </View>
                 </TouchableOpacity>
-
-                {/* Formatted readable summary */}
-                {(foreignNum > 0 || vesNum > 0) && (
-                    <View style={[styles.formattedSummary, { backgroundColor: surfaceAlt + '99' }]}>
-                        <Ionicons name="checkmark-circle" size={14} color="#34D399" />
-                        <Text style={[styles.formattedText, { color: textMain }]} numberOfLines={1} adjustsFontSizeToFit>
-                            {formatNumber(foreignNum)} {meta.short}  =  {formatNumber(vesNum)} Bs
-                        </Text>
-                    </View>
-                )}
             </View>
 
-            {/* Quick Presets */}
-            <View style={styles.presetsRow}>
-                {presets.map(p => (
-                    <TouchableOpacity
-                        key={p}
-                        onPress={() => handlePreset(p)}
-                        style={[styles.presetPill, { backgroundColor: surface, borderColor: border }]}
-                    >
-                        <Text style={[styles.presetText, { color: textMain }]}>
-                            {activeField === 'ves' ? `${Number(p).toLocaleString('es-VE')}` : `${meta.symbol}${p}`}
-                        </Text>
-                    </TouchableOpacity>
-                ))}
-            </View>
-
-            {/* Simultaneous 3-rate comparison */}
+            {/* Compact 3-rate comparison */}
             <View style={styles.compareRow}>
                 {Object.entries(RATE_DEFS).map(([key, def]) => {
                     const r = getNumericRate(key);
@@ -372,19 +323,16 @@ const ConverterTab = ({ rates, selectedKey = 'bcv-usd', initialAmount = '', valu
                     style={[styles.shareCta, { backgroundColor: accent }]}
                 >
                     <Ionicons name="share-outline" size={18} color="#090B10" />
-                    <Text style={styles.shareCtaText}>Compartir cálculo</Text>
+                    <Text style={styles.shareCtaText}>Compartir</Text>
                 </TouchableOpacity>
             </View>
-
-            {/* Upcoming Personal Finance Promo Card */}
-            <FinanceComingSoonCard activeColors={activeColors} theme={theme} />
         </View>
     );
 };
 
 const styles = StyleSheet.create({
     container: {
-        gap: 13,
+        gap: 14,
     },
     segmented: {
         flexDirection: 'row',
@@ -426,13 +374,13 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         borderRadius: 18,
-        paddingHorizontal: 15,
-        paddingVertical: 13,
-        gap: 8,
+        paddingHorizontal: 16,
+        paddingVertical: 15,
+        gap: 10,
     },
     boxLabel: {
-        fontSize: 11.2,
-        fontWeight: '600',
+        fontSize: 11.5,
+        fontWeight: '700',
         marginBottom: 4,
     },
     inputValueRow: {
@@ -446,19 +394,11 @@ const styles = StyleSheet.create({
     },
     nativeInput: {
         flex: 1,
-        fontSize: 28,
+        fontSize: 30,
         fontWeight: '900',
         letterSpacing: -0.6,
         paddingVertical: 0,
         paddingHorizontal: 0,
-    },
-    rightControls: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-    },
-    clearIconBtn: {
-        padding: 2,
     },
     unitBadge: {
         paddingHorizontal: 12,
@@ -486,35 +426,6 @@ const styles = StyleSheet.create({
         shadowRadius: 8,
         elevation: 6,
     },
-    formattedSummary: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 6,
-        paddingVertical: 9,
-        paddingHorizontal: 12,
-        borderRadius: 12,
-        marginTop: 2,
-    },
-    formattedText: {
-        fontSize: 13,
-        fontWeight: '800',
-    },
-    presetsRow: {
-        flexDirection: 'row',
-        gap: 6,
-    },
-    presetPill: {
-        flex: 1,
-        paddingVertical: 9,
-        borderRadius: 12,
-        borderWidth: 1,
-        alignItems: 'center',
-    },
-    presetText: {
-        fontSize: 12,
-        fontWeight: '800',
-    },
     compareRow: {
         flexDirection: 'row',
         gap: 8,
@@ -541,7 +452,7 @@ const styles = StyleSheet.create({
     resetBtn: {
         flexDirection: 'row',
         gap: 6,
-        paddingHorizontal: 16,
+        paddingHorizontal: 18,
         paddingVertical: 14,
         borderRadius: 16,
         borderWidth: 1,

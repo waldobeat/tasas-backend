@@ -20,6 +20,7 @@ import AppGuideModal from './src/components/AppGuideModal';
 import ChristmasSplash from './src/components/ChristmasSplash';
 import ChristmasSnow from './src/components/ChristmasSnow';
 import ChristmasModeModal from './src/components/ChristmasModeModal';
+import FinanceComingSoonModal from './src/components/FinanceComingSoonModal';
 import UpdateModal from './src/components/UpdateModal';
 import { THEMES, LIGHT_PALETTE, DARK_PALETTE, CHRISTMAS_PALETTES } from './src/styles/theme';
 import { useRates } from './src/hooks/useRates';
@@ -32,6 +33,7 @@ const THEME_KEY = 'app_theme_v1';
 const DARK_MODE_KEY = 'app_dark_mode_v1';
 const GUIDE_HIDE_UNTIL_KEY = 'guide_hide_until_v1';
 const CHRISTMAS_PROMPT_KEY = 'christmas_mode_prompt_2026_v1';
+const FINANCE_PROMO_HIDE_UNTIL_KEY = 'finance_promo_hide_until_v1';
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 export default function App() {
@@ -68,6 +70,7 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const [showChristmasPrompt, setShowChristmasPrompt] = useState(false);
+  const [showFinancePromo, setShowFinancePromo] = useState(false);
   const [isAppReady, setIsAppReady] = useState(false);
 
   const [showUpdateModal, setShowUpdateModal] = useState(false);
@@ -110,13 +113,13 @@ export default function App() {
 
   useEffect(() => {
     (async () => {
-      const [pPrivacy, pCookies, savedTheme, savedDarkMode, guideHideUntil, christmasPromptSeen] = await Promise.all([
+      const [pPrivacy, pCookies, savedTheme, savedDarkMode, christmasPromptSeen, financePromoHideUntil] = await Promise.all([
         AsyncStorage.getItem(PRIVACY_KEY),
         AsyncStorage.getItem(COOKIE_KEY),
         AsyncStorage.getItem(THEME_KEY),
         AsyncStorage.getItem(DARK_MODE_KEY),
-        AsyncStorage.getItem(GUIDE_HIDE_UNTIL_KEY),
         AsyncStorage.getItem(CHRISTMAS_PROMPT_KEY),
+        AsyncStorage.getItem(FINANCE_PROMO_HIDE_UNTIL_KEY),
       ]);
 
       if (!pPrivacy) setShowPrivacy(true);
@@ -126,9 +129,9 @@ export default function App() {
         setShowChristmasPrompt(true);
       }
 
-      const hideUntilTs = guideHideUntil ? parseInt(guideHideUntil, 10) : 0;
-      if (!hideUntilTs || Date.now() > hideUntilTs) {
-        setShowGuide(true);
+      const promoHideUntilTs = financePromoHideUntil ? parseInt(financePromoHideUntil, 10) : 0;
+      if (!promoHideUntilTs || Date.now() > promoHideUntilTs) {
+        setShowFinancePromo(true);
       }
 
       if (savedTheme && THEMES[savedTheme]) setActiveThemeKey(savedTheme);
@@ -247,6 +250,13 @@ export default function App() {
   const handleKeepNormalMode = async () => {
     setShowChristmasPrompt(false);
     await AsyncStorage.setItem(CHRISTMAS_PROMPT_KEY, 'true');
+  };
+
+  const handleCloseFinancePromo = async (snooze7Days) => {
+    setShowFinancePromo(false);
+    if (snooze7Days) {
+      await AsyncStorage.setItem(FINANCE_PROMO_HIDE_UNTIL_KEY, String(Date.now() + SEVEN_DAYS_MS));
+    }
   };
 
   const currentTheme = THEMES[activeThemeKey] || THEMES.DEFAULT;
@@ -403,11 +413,12 @@ export default function App() {
           theme={currentTheme}
           onOpenPrivacy={() => setShowPrivacy(true)}
           onOpenGuide={() => setShowGuide(true)}
+          onOpenFinancePromo={() => setShowFinancePromo(true)}
           onCheckUpdates={() => checkAndFetchOTA(true)}
         />
 
         <AppGuideModal
-          visible={showGuide && !showPrivacy && !showChristmasPrompt}
+          visible={showGuide}
           onClose={handleCloseGuide}
           activeColors={activeColors}
           theme={currentTheme}
@@ -418,6 +429,13 @@ export default function App() {
           onSelectMode={handleSelectChristmasMode}
           onKeepAsIs={handleKeepNormalMode}
           activeColors={activeColors}
+        />
+
+        <FinanceComingSoonModal
+          visible={showFinancePromo && !showPrivacy && !showChristmasPrompt}
+          onClose={handleCloseFinancePromo}
+          activeColors={activeColors}
+          theme={currentTheme}
         />
 
         {currentTheme.isChristmas && (

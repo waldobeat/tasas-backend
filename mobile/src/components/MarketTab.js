@@ -5,7 +5,6 @@ import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import Sparkline from './Sparkline';
 import AirtmPromoCard from './AirtmPromoCard';
-import FinanceComingSoonCard from './FinanceComingSoonCard';
 import { formatNumber } from '../utils/helpers';
 
 const MarketTab = ({
@@ -253,46 +252,6 @@ const MarketTab = ({
                     </Text>
                 </View>
             )}
-
-            {/* Quick Conversion Horizontal Strip */}
-            {quickBaseRate > 0 && (
-                <View style={styles.quickSection}>
-                    <View style={styles.quickHeader}>
-                        <Text style={[styles.sectionTitle, { color: textMain }]}>Equivalencias rápidas</Text>
-                        <View style={[styles.segmentWrap, { backgroundColor: surface }]}>
-                            <TouchableOpacity
-                                onPress={() => setQuickMode('bcv')}
-                                style={[styles.segmentBtn, quickMode === 'bcv' && { backgroundColor: surfaceAlt }]}
-                            >
-                                <Text style={[styles.segmentText, { color: quickMode === 'bcv' ? '#38BDF8' : textSub }]}>BCV</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                                onPress={() => setQuickMode('binance')}
-                                style={[styles.segmentBtn, quickMode === 'binance' && { backgroundColor: surfaceAlt }]}
-                            >
-                                <Text style={[styles.segmentText, { color: quickMode === 'binance' ? '#FACC15' : textSub }]}>Binance</Text>
-                            </TouchableOpacity>
-                        </View>
-                    </View>
-
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickScroll}>
-                        {[5, 10, 20, 50, 100].map(amt => (
-                            <TouchableOpacity
-                                key={amt}
-                                onPress={() => onSelectConvert(quickMode === 'bcv' ? 'bcv-usd' : 'binance-usd', String(amt))}
-                                style={[styles.quickChipCard, { backgroundColor: surface, borderColor: border }]}
-                            >
-                                <Text style={[styles.quickUsd, { color: quickColor }]}>${amt}</Text>
-                                <Text style={[styles.quickBs, { color: textMain }]}>
-                                    {formatNumber(amt * quickBaseRate)} Bs
-                                </Text>
-                            </TouchableOpacity>
-                        ))}
-                    </ScrollView>
-                </View>
-            )}
-
-            <FinanceComingSoonCard activeColors={activeColors} theme={theme} />
 
             <AirtmPromoCard activeColors={activeColors} />
 

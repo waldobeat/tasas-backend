@@ -18,6 +18,7 @@ const SettingsMenu = ({
     setActiveModule,
     onOpenPrivacy,
     onOpenGuide,
+    onOpenFinancePromo,
     onCheckUpdates,
     theme
 }) => {
@@ -222,11 +223,22 @@ const SettingsMenu = ({
                             </TouchableOpacity>
 
                             <TouchableOpacity
+                                onPress={() => { onOpenFinancePromo?.(); onClose(); }}
+                                style={{ flexDirection: 'row', alignItems: 'center', padding: scale(12), borderBottomWidth: 1, borderBottomColor: activeColors.border }}
+                            >
+                                <Ionicons name="rocket-outline" size={18} color="#34D399" style={{ marginRight: 12 }} />
+                                <View style={{ flex: 1 }}>
+                                    <Text style={{ color: activeColors.textDark, fontWeight: '600' }}>Próxima actualización</Text>
+                                    <Text style={{ color: activeColors.secondary, fontSize: 11 }}>Control financiero, Cashea, Krece y más</Text>
+                                </View>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
                                 onPress={() => { onOpenGuide?.(); onClose(); }}
                                 style={{ flexDirection: 'row', alignItems: 'center', padding: scale(12), borderBottomWidth: 1, borderBottomColor: activeColors.border }}
                             >
                                 <Ionicons name="book-outline" size={18} color={theme.primary} style={{ marginRight: 12 }} />
-                                <Text style={{ flex: 1, color: activeColors.textDark, fontWeight: '600' }}>Ver instructivo de la app</Text>
+                                <Text style={{ flex: 1, color: activeColors.textDark, fontWeight: '600' }}>Guía e introducción de la app</Text>
                             </TouchableOpacity>
 
                             <TouchableOpacity
