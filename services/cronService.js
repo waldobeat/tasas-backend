@@ -7,6 +7,22 @@ const { broadcastNotification } = require('../utils/pushNotifications');
 
 const HISTORY_FILE = path.join(__dirname, '../history.json');
 let jobsInitialized = false;
+let lastBinancePushAt = 0;
+
+const BINANCE_PUSH_COOLDOWN_MS = parseInt(process.env.BINANCE_NOTIFY_COOLDOWN_MIN || '15', 10) * 60 * 1000;
+const BINANCE_PUSH_MIN_DIFF = parseFloat(process.env.BINANCE_NOTIFY_DIFF || '1.0');
+const BINANCE_PUSH_MIN_PCT = parseFloat(process.env.BINANCE_NOTIFY_PCT || '0.25');
+
+const formatVe = (num) => Number(num).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const formatDelta = (curr, prev) => {
+    if (!prev || prev <= 0) return '';
+    const diff = curr - prev;
+    const pct = (diff / prev) * 100;
+    const sign = diff >= 0 ? '+' : '';
+    const arrow = diff >= 0 ? '📈' : '📉';
+    return ` ${arrow} (antes ${formatVe(prev)} Bs · ${sign}${pct.toFixed(2)}%)`;
+};
 
 const getCaracasDateKey = (date = new Date()) => {
     try {
@@ -48,7 +64,10 @@ const checkAndLogRate = async (forceBCV = false) => {
         const binanceChanged = newBinanceRate > 0 && Math.abs(newBinanceRate - lastBinanceRate) > 0.001;
 
         let shouldUpdate = binanceChanged;
-        let bcvUpdated = false;
+        let bcvUsdUpdated = false;
+        let bcvEurUpdated = false;
+        let prevBcvUsd = lastEntry?.rates?.bdv?.usd?.rate || 0;
+        let prevBcvEur = lastEntry?.rates?.bdv?.eur?.rate || 0;
 
         const todayKey = getCaracasDateKey();
         const updateEntry = lastEntry
@@ -61,20 +80,22 @@ const checkAndLogRate = async (forceBCV = false) => {
 
         if (bcvData && bcvData.usd && bcvData.usd.rate) {
             const newBCVRate = bcvData.usd.rate;
-            const lastBCVRate = lastEntry?.rates?.bdv?.usd?.rate || 0;
+            const newEurRate = bcvData.eur?.rate || 0;
             const lastValueDate = lastEntry ? lastEntry.value_date : '';
             const valueDateChanged = bcvData.value_date && bcvData.value_date !== lastValueDate;
-            const bcvChanged = Math.abs(newBCVRate - lastBCVRate) > 0.0001;
+            const usdChanged = Math.abs(newBCVRate - prevBcvUsd) > 0.0001;
+            const eurChanged = newEurRate > 0 && Math.abs(newEurRate - prevBcvEur) > 0.0001;
 
-            if (bcvChanged || valueDateChanged) {
-                console.log(`[CRON] BCV Changed! Rate: ${newBCVRate} | Date: ${bcvData.value_date}`);
+            if (usdChanged || eurChanged || valueDateChanged) {
+                console.log(`[CRON] BCV Changed! USD: ${newBCVRate} | EUR: ${newEurRate} | Date: ${bcvData.value_date}`);
                 updateEntry.value_date = bcvData.value_date || updateEntry.date;
                 updateEntry.rates.bdv = {
                     usd: { rate: newBCVRate },
-                    eur: { rate: bcvData.eur.rate }
+                    eur: { rate: newEurRate }
                 };
                 shouldUpdate = true;
-                bcvUpdated = true;
+                bcvUsdUpdated = usdChanged || valueDateChanged;
+                bcvEurUpdated = eurChanged;
             }
         }
 
@@ -109,10 +130,53 @@ const checkAndLogRate = async (forceBCV = false) => {
             if (history.length > 100) history = history.slice(-100);
             fs.writeFileSync(HISTORY_FILE, JSON.stringify(history, null, 2));
 
-            if (bcvUpdated && process.env.ONESIGNAL_APP_ID && process.env.ONESIGNAL_REST_API_KEY) {
-                const title = "🔔 ¡El Dólar BCV ha cambiado!";
-                const body = `Nueva Tasa: ${updateEntry.rates.bdv.usd.rate} VES/USD\nFecha Valor: ${updateEntry.value_date}`;
-                await broadcastNotification(title, body, { rate: updateEntry.rates.bdv.usd.rate });
+            // 1) Push: BCV USD
+            if (bcvUsdUpdated) {
+                const newUsd = updateEntry.rates.bdv.usd.rate;
+                const title = "💵 ¡El Dólar BCV ha cambiado!";
+                const body = `Nueva tasa: ${formatVe(newUsd)} Bs${formatDelta(newUsd, prevBcvUsd)}\nFecha Valor: ${updateEntry.value_date}`;
+                await broadcastNotification(title, body, {
+                    type: 'bcv_usd',
+                    currency: 'USD',
+                    rate: newUsd,
+                    prevRate: prevBcvUsd,
+                    valueDate: updateEntry.value_date
+                }, { tagKey: 'alert_bcv', accentColor: 'FF00E5FF' });
+            }
+
+            // 2) Push: BCV EUR
+            if (bcvEurUpdated && updateEntry.rates?.bdv?.eur?.rate) {
+                const newEur = updateEntry.rates.bdv.eur.rate;
+                const title = "💶 ¡El Euro BCV ha cambiado!";
+                const body = `Nueva tasa: ${formatVe(newEur)} Bs${formatDelta(newEur, prevBcvEur)}\nFecha Valor: ${updateEntry.value_date}`;
+                await broadcastNotification(title, body, {
+                    type: 'bcv_eur',
+                    currency: 'EUR',
+                    rate: newEur,
+                    prevRate: prevBcvEur,
+                    valueDate: updateEntry.value_date
+                }, { tagKey: 'alert_eur', accentColor: 'FFFB923C' });
+            }
+
+            // 3) Push: Binance P2P (with anti-spam threshold & cooldown)
+            if (binanceChanged && lastBinanceRate > 0) {
+                const diffAbs = Math.abs(newBinanceRate - lastBinanceRate);
+                const diffPct = (diffAbs / lastBinanceRate) * 100;
+                const cooldownPassed = (Date.now() - lastBinancePushAt) >= BINANCE_PUSH_COOLDOWN_MS;
+
+                if ((diffAbs >= BINANCE_PUSH_MIN_DIFF || diffPct >= BINANCE_PUSH_MIN_PCT) && cooldownPassed) {
+                    lastBinancePushAt = Date.now();
+                    const title = "🟡 ¡Ha cambiado Binance P2P!";
+                    const body = `Nuevo promedio USDT: ${formatVe(newBinanceRate)} Bs${formatDelta(newBinanceRate, lastBinanceRate)}`;
+                    await broadcastNotification(title, body, {
+                        type: 'binance_p2p',
+                        currency: 'USDT',
+                        rate: newBinanceRate,
+                        prevRate: lastBinanceRate
+                    }, { tagKey: 'alert_binance', accentColor: 'FFF0B90B' });
+                }
+            } else if (binanceChanged && lastBinanceRate === 0) {
+                lastBinancePushAt = Date.now();
             }
         } else {
             console.log("ℹ️ No significant changes detected.");

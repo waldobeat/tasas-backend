@@ -1,23 +1,26 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { StyleSheet, Text, View, ScrollView, Animated, TouchableOpacity, RefreshControl, ActivityIndicator, StatusBar, Share, Linking } from 'react-native';
+import { StyleSheet, Text, View, ScrollView, Animated, TouchableOpacity, RefreshControl, ActivityIndicator } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Updates from 'expo-updates';
 import * as SplashScreen from 'expo-splash-screen';
 import Constants from 'expo-constants';
+import { StatusBar } from 'expo-status-bar';
 import { OneSignal, LogLevel } from 'react-native-onesignal';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 
 import AppHeader from './src/components/AppHeader';
-import Rates from './src/components/Rates';
-import Portfolio from './src/components/Portfolio';
-import { THEMES, LIGHT_PALETTE, DARK_PALETTE, scale, moderateScale, verticalScale } from './src/styles/theme';
+import BottomNav from './src/components/BottomNav';
+import MarketTab from './src/components/MarketTab';
+import ConverterTab from './src/components/ConverterTab';
+import ChartsTab from './src/components/ChartsTab';
+import AlertsTab from './src/components/AlertsTab';
 import SettingsMenu from './src/components/SettingsMenu';
 import PrivacyModal from './src/components/PrivacyModal';
 import ChristmasSplash from './src/components/ChristmasSplash';
 import UpdateModal from './src/components/UpdateModal';
-import BannerPopup from './src/components/BannerPopup';
+import { THEMES, LIGHT_PALETTE, DARK_PALETTE } from './src/styles/theme';
 import { useRates } from './src/hooks/useRates';
+import { useAlertSettings } from './src/hooks/useAlertSettings';
 
 const PRIVACY_KEY = 'privacy_accepted_v1';
 const COOKIE_KEY = 'cookies_accepted_v1';
@@ -25,23 +28,44 @@ const THEME_KEY = 'app_theme_v1';
 const DARK_MODE_KEY = 'app_dark_mode_v1';
 
 export default function App() {
-  const { rates, loading, history, date, valueDate, lastUpdated, refreshing, onRefresh } = useRates();
+  const {
+    rates,
+    loading,
+    history,
+    alerts,
+    date,
+    valueDate,
+    lastUpdated,
+    refreshing,
+    isStale,
+    analytics,
+    onRefresh,
+    fetchAlerts
+  } = useRates();
+
+  const {
+    prefs,
+    togglePref,
+    priceTarget,
+    savePriceTarget,
+    triggeredTarget,
+  } = useAlertSettings(rates);
+
+  const [activeTab, setActiveTab] = useState('market');
+  const [converterSelection, setConverterSelection] = useState({ key: 'bcv-usd', amount: '' });
 
   const [activeThemeKey, setActiveThemeKey] = useState('DEFAULT');
-  const [darkMode, setDarkMode] = useState(false);
+  const [darkMode, setDarkMode] = useState(true);
   const [showPrivacy, setShowPrivacy] = useState(false);
   const [showCookies, setShowCookies] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [activeCalc, setActiveCalc] = useState(null);
   const [isAppReady, setIsAppReady] = useState(false);
-  const [showBinanceBanner, setShowBinanceBanner] = useState(false);
 
   const [showUpdateModal, setShowUpdateModal] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState(0);
   const [isUpdatePending, setIsUpdatePending] = useState(false);
   const progressAnim = useRef(new Animated.Value(0)).current;
-  const auroraAnim = useRef(new Animated.Value(0)).current;
 
   const checkAndFetchOTA = useCallback(async (manual = false) => {
     if (__DEV__) {
@@ -66,7 +90,7 @@ export default function App() {
       }
       return { status: 'up_to_date' };
     } catch (e) {
-      console.log("Update check error:", e);
+      console.log('Update check error:', e?.message);
       setIsDownloading(false);
       if (manual) {
         setShowUpdateModal(false);
@@ -102,10 +126,6 @@ export default function App() {
     } catch (e) {
       console.log('OneSignal init skipped:', e?.message);
     }
-
-    Animated.loop(
-      Animated.timing(auroraAnim, { toValue: 1, duration: 20000, useNativeDriver: true })
-    ).start();
   }, [checkAndFetchOTA]);
 
   useEffect(() => {
@@ -113,15 +133,26 @@ export default function App() {
 
     const onForeground = (event) => {
       try {
-        event.getNotification().display();
+        const notif = event.getNotification();
+        notif.display();
+        const type = notif?.additionalData?.type;
+        if (type === 'app_update') {
+          checkAndFetchOTA(false);
+        }
       } catch (e) {
         console.log('Notification display error:', e?.message);
       }
       onRefresh?.();
     };
 
-    const onClick = () => {
+    const onClick = (event) => {
+      const type = event?.notification?.additionalData?.type;
       onRefresh?.();
+      if (type === 'app_update') {
+        checkAndFetchOTA(true);
+      } else if (type === 'bcv_usd' || type === 'bcv_eur' || type === 'binance_p2p') {
+        setActiveTab('alerts');
+      }
     };
 
     try {
@@ -139,14 +170,14 @@ export default function App() {
         OneSignal.Notifications.removeEventListener('click', onClick);
       } catch {}
     };
-  }, [isAppReady, showPrivacy]);
+  }, [isAppReady, showPrivacy, checkAndFetchOTA, onRefresh]);
 
   const onSplashFinish = useCallback(async () => {
     setIsAppReady(true);
     try {
       await SplashScreen.hideAsync();
     } catch (e) {
-      console.log('Error hiding splash:', e);
+      console.log('Error hiding splash:', e?.message);
     }
   }, []);
 
@@ -167,19 +198,9 @@ export default function App() {
     setShowCookies(false);
   };
 
-  const toggleCalc = (id) => {
-    if (id === 'binance-usd') setShowBinanceBanner(true);
-    setActiveCalc(prev => prev === id ? null : id);
-  };
-
-  const onShare = async (title, rate) => {
-    try {
-      await Share.share({
-        message: `${title}: ${rate} Bs.\nConsulta esta y otras tasas en tiempo real.\nDescarga La Tasa V2 aquí: https://tasas-backend.onrender.com`,
-      });
-    } catch (error) {
-      console.log('Error sharing:', error);
-    }
+  const handleSelectConvert = (key, amount = '') => {
+    setConverterSelection({ key, amount });
+    setActiveTab('converter');
   };
 
   const currentTheme = THEMES[activeThemeKey] || THEMES.DEFAULT;
@@ -195,7 +216,7 @@ export default function App() {
 
   if (!isAppReady) {
     return (
-      <>
+      <SafeAreaProvider>
         <ChristmasSplash onFinish={onSplashFinish} />
         <UpdateModal
           visible={showUpdateModal}
@@ -204,15 +225,29 @@ export default function App() {
           isUpdatePending={isUpdatePending}
           progressAnim={progressAnim}
           activeColors={activeColors}
-          theme={activeColors}
+          theme={currentTheme}
           onClose={() => setShowUpdateModal(false)}
         />
-      </>
+      </SafeAreaProvider>
     );
   }
 
   if (showPrivacy) {
-    return <PrivacyModal visible={true} onAccept={handleAcceptPrivacy} theme={activeColors} />;
+    return (
+      <SafeAreaProvider>
+        <PrivacyModal visible={true} onAccept={handleAcceptPrivacy} theme={activeColors} />
+        <UpdateModal
+          visible={showUpdateModal}
+          isDownloading={isDownloading}
+          downloadProgress={downloadProgress}
+          isUpdatePending={isUpdatePending}
+          progressAnim={progressAnim}
+          activeColors={activeColors}
+          theme={currentTheme}
+          onClose={() => setShowUpdateModal(false)}
+        />
+      </SafeAreaProvider>
+    );
   }
 
   return (
@@ -220,87 +255,90 @@ export default function App() {
       <View style={{ flex: 1, backgroundColor: '#05070B' }}>
         <StatusBar style="light" backgroundColor="transparent" translucent={true} />
 
-        <Animated.View style={{
-          position: 'absolute', top: -100, left: -100, width: 300, height: 300,
-          borderRadius: 150, backgroundColor: currentTheme.primary, opacity: 0.12,
-          transform: [
-            { scale: auroraAnim.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1.5, 2, 1.5] }) },
-            { translateX: auroraAnim.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 50, 0] }) }
-          ]
-        }} />
-        <Animated.View style={{
-          position: 'absolute', top: 200, right: -150, width: 400, height: 400,
-          borderRadius: 200, backgroundColor: currentTheme.secondary, opacity: 0.08,
-          transform: [
-            { scale: auroraAnim.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1.2, 1.6, 1.2] }) },
-            { translateY: auroraAnim.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, -60, 0] }) }
-          ]
-        }} />
+        {/* Ambient Aurora Glow */}
+        <View style={[styles.ambientOrb, { top: -90, left: -90, backgroundColor: currentTheme.primary, opacity: 0.11 }]} />
+        <View style={[styles.ambientOrb, { top: 240, right: -120, backgroundColor: '#10B981', opacity: 0.08 }]} />
 
         <SafeAreaView style={{ flex: 1 }} edges={['top']}>
           <AppHeader
-            date={date}
-            valueDate={valueDate}
+            lastUpdated={lastUpdated}
+            isStale={isStale}
             activeColors={activeColors}
             setMenuVisible={() => setShowSettings(true)}
+            onOpenAlerts={() => setActiveTab('alerts')}
+            alertsCount={alerts.length}
             theme={currentTheme}
           />
 
-          {lastUpdated && (
-            <View style={{ alignSelf: 'center', marginBottom: 10 }}>
-              <Text style={{ color: activeColors.secondary, fontSize: 11 }}>
-                Actualizado: {lastUpdated}
-              </Text>
-            </View>
-          )}
-
           <ScrollView
-            contentContainerStyle={{ paddingBottom: 100 }}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
             refreshControl={
               <RefreshControl
                 refreshing={refreshing}
                 onRefresh={onRefresh}
-                tintColor={activeColors.textDark}
+                tintColor={currentTheme.primary}
                 colors={[currentTheme.primary]}
               />
             }
           >
-            <View style={{ paddingHorizontal: 15, paddingTop: 20 }}>
-              {loading && !refreshing ? (
-                <ActivityIndicator size="large" color={currentTheme.primary} style={{ marginTop: 50 }} />
-              ) : (
-                <>
-                  <Rates
+            {date ? (
+              <Text style={styles.dateBar}>{date}</Text>
+            ) : null}
+
+            {loading && !rates ? (
+              <ActivityIndicator size="large" color={currentTheme.primary} style={{ marginTop: 60 }} />
+            ) : (
+              <>
+                {activeTab === 'market' && (
+                  <MarketTab
                     rates={rates}
-                    activeCalc={activeCalc}
-                    toggleCalc={toggleCalc}
-                    activeColors={activeColors}
-                    onShare={onShare}
-                    theme={currentTheme}
-                  />
-
-                  <Portfolio
-                    activeColors={activeColors}
                     history={history}
-                    theme={currentTheme}
+                    valueDate={valueDate}
+                    analytics={analytics}
+                    triggeredTarget={triggeredTarget}
+                    onSelectConvert={handleSelectConvert}
+                    onOpenAlerts={() => setActiveTab('alerts')}
                   />
+                )}
 
-                  {valueDate ? (
-                    <Text style={{ color: activeColors.secondary, fontSize: 12, textAlign: 'center', marginTop: 20 }}>
-                      Fecha Valor: {valueDate}
-                    </Text>
-                  ) : null}
+                {activeTab === 'converter' && (
+                  <ConverterTab
+                    rates={rates}
+                    selectedKey={converterSelection.key}
+                    initialAmount={converterSelection.amount}
+                    valueDate={valueDate}
+                  />
+                )}
 
-                  <TouchableOpacity onPress={() => Linking.openURL('https://www.bcv.org.ve')} style={{ marginTop: 20, padding: 10 }}>
-                    <Text style={{ color: activeColors.secondary, fontSize: 11, textAlign: 'center', textDecorationLine: 'underline' }}>
-                      Fuente: bcv.org.ve
-                    </Text>
-                  </TouchableOpacity>
-                </>
-              )}
-            </View>
+                {activeTab === 'charts' && (
+                  <ChartsTab history={history} />
+                )}
+
+                {activeTab === 'alerts' && (
+                  <AlertsTab
+                    prefs={prefs}
+                    onTogglePref={togglePref}
+                    priceTarget={priceTarget}
+                    onSavePriceTarget={savePriceTarget}
+                    triggeredTarget={triggeredTarget}
+                    alerts={alerts}
+                    onRefreshAlerts={fetchAlerts}
+                    onCheckUpdates={() => checkAndFetchOTA(true)}
+                  />
+                )}
+              </>
+            )}
           </ScrollView>
         </SafeAreaView>
+
+        <BottomNav
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          theme={currentTheme}
+          alertsCount={alerts.length}
+          hasTriggeredTarget={Boolean(triggeredTarget)}
+        />
 
         <SettingsMenu
           visible={showSettings}
@@ -322,12 +360,6 @@ export default function App() {
           theme={activeColors}
         />
 
-        <BannerPopup
-          visible={showBinanceBanner}
-          onClose={() => setShowBinanceBanner(false)}
-          activeColors={activeColors}
-        />
-
         <UpdateModal
           visible={showUpdateModal}
           isDownloading={isDownloading}
@@ -335,13 +367,13 @@ export default function App() {
           isUpdatePending={isUpdatePending}
           progressAnim={progressAnim}
           activeColors={activeColors}
-          theme={activeColors}
+          theme={currentTheme}
           onClose={() => setShowUpdateModal(false)}
         />
 
         {showCookies && (
           <View style={styles.cookieBanner}>
-            <Text style={styles.cookieText}>Usamos cookies para mejorar tu experiencia</Text>
+            <Text style={styles.cookieText}>Usamos almacenamiento local para guardar tus tasas y preferencias.</Text>
             <TouchableOpacity onPress={handleAcceptCookies} style={styles.cookieButton}>
               <Text style={styles.cookieButtonText}>Aceptar</Text>
             </TouchableOpacity>
@@ -353,31 +385,54 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
+  ambientOrb: {
+    position: 'absolute',
+    width: 280,
+    height: 280,
+    borderRadius: 140,
+  },
+  scrollContent: {
+    paddingHorizontal: 14,
+    paddingTop: 12,
+    paddingBottom: 112,
+  },
+  dateBar: {
+    color: '#64748B',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.2,
+    marginBottom: 12,
+    textAlign: 'center',
+  },
   cookieBanner: {
     position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: 'rgba(0,0,0,0.9)',
-    padding: 16,
+    bottom: 78,
+    left: 14,
+    right: 14,
+    backgroundColor: 'rgba(15, 23, 42, 0.96)',
+    borderWidth: 1,
+    borderColor: 'rgba(0, 229, 255, 0.35)',
+    borderRadius: 16,
+    padding: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
   },
   cookieText: {
-    color: '#fff',
+    color: '#E2E8F0',
     fontSize: 12,
     flex: 1,
   },
   cookieButton: {
     backgroundColor: '#00E5FF',
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 8,
+    borderRadius: 10,
   },
   cookieButtonText: {
-    color: '#000',
-    fontWeight: '800',
+    color: '#05070B',
+    fontWeight: '900',
     fontSize: 12,
   },
 });

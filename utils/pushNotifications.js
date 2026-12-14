@@ -1,47 +1,68 @@
 const axios = require('axios');
+const { appendAlert } = require('../services/alertStore');
 
-// Configuración de OneSignal
 const ONESIGNAL_APP_ID = process.env.ONESIGNAL_APP_ID;
 const ONESIGNAL_REST_API_KEY = process.env.ONESIGNAL_REST_API_KEY;
 
 if (!ONESIGNAL_APP_ID || !ONESIGNAL_REST_API_KEY) {
-    console.log("ℹ️ OneSignal credentials not configured; push broadcasts disabled.");
+    console.log("ℹ️ OneSignal credentials not configured; push broadcasts will be logged locally only.");
 }
 
-// OneSignal maneja el registro automáticamente en el SDK, no necesitamos guardar tokens locales
 function getSavedTokens() { return []; }
-function saveToken(token) { return true; }
+function saveToken() { return true; }
 
-// Send Notification using OneSignal REST API
-async function broadcastNotification(title, body, data = {}) {
-    console.log("OneSignal: Enviando notificación a todos los usuarios...");
-    console.log("OneSignal: App ID:", ONESIGNAL_APP_ID ? "Configurado ✅" : "FALTA ❌");
-    console.log("OneSignal: API Key:", ONESIGNAL_REST_API_KEY ? "Configurada ✅" : "FALTA ❌");
-    if (ONESIGNAL_REST_API_KEY) {
-        console.log("OneSignal: API Key prefix:", ONESIGNAL_REST_API_KEY.substring(0, 10) + "...");
+/**
+ * Send a push notification via OneSignal REST API and record it in alerts.json.
+ * If options.tagKey is provided, targets devices where tagKey is not explicitly 'false'.
+ */
+async function broadcastNotification(title, body, data = {}, options = {}) {
+    const alertType = data?.type || options.type || 'general';
+
+    if (!ONESIGNAL_APP_ID || !ONESIGNAL_REST_API_KEY) {
+        const saved = appendAlert({ type: alertType, title, body, data, delivered: false });
+        console.log(`ℹ️ [Alert logged locally] ${title}`);
+        return { skipped: true, alert: saved };
+    }
+
+    const payload = {
+        app_id: ONESIGNAL_APP_ID,
+        contents: { en: body, es: body },
+        headings: { en: title, es: title },
+        data: { ...data, type: alertType },
+        android_accent_color: options.accentColor || 'FF00E5FF',
+    };
+
+    if (options.tagKey) {
+        payload.filters = [
+            { field: 'tag', key: options.tagKey, relation: 'not_exists' },
+            { operator: 'OR' },
+            { field: 'tag', key: options.tagKey, relation: '=', value: 'true' }
+        ];
+    } else {
+        payload.included_segments = ['All'];
     }
 
     try {
-        const response = await axios.post('https://onesignal.com/api/v1/notifications', {
-            app_id: ONESIGNAL_APP_ID,
-            included_segments: ["All"],
-            contents: { "en": body, "es": body },
-            headings: { "en": title, "es": title },
-            data: data
-        }, {
+        const response = await axios.post('https://onesignal.com/api/v1/notifications', payload, {
             headers: {
                 'Authorization': `Basic ${ONESIGNAL_REST_API_KEY}`,
                 'Content-Type': 'application/json'
-            }
+            },
+            timeout: 10000
         });
 
-        console.log(`OneSignal: Broadcast enviado. ID: ${response.data.id}`);
+        console.log(`✅ OneSignal Broadcast enviado (${alertType}). ID: ${response.data.id}`);
+        const saved = appendAlert({ type: alertType, title, body, data, delivered: true });
+        return { id: response.data.id, alert: saved };
     } catch (error) {
         console.error("Error en OneSignal Broadcast:", error.response ? error.response.data : error.message);
+        const saved = appendAlert({ type: alertType, title, body, data, delivered: false });
+        return { error: error.message, alert: saved };
     }
 }
 
 module.exports = {
+    getSavedTokens,
     saveToken,
     broadcastNotification
 };

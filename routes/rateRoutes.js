@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { getBCVRate } = require('../services/bcv');
 const { getBinanceRate } = require('../services/binance');
+const { readAlerts } = require('../services/alertStore');
 const cache = require('../services/cache');
 const router = express.Router();
 
@@ -140,6 +141,16 @@ router.get('/history', async (req, res) => {
         res.json(sorted);
     } catch (err) {
         res.status(500).json({ error: 'Error reading history' });
+    }
+});
+
+router.get('/alerts', (req, res) => {
+    try {
+        const limit = Math.min(parseInt(req.query.limit || '25', 10) || 25, 50);
+        const alerts = readAlerts();
+        res.json({ alerts: alerts.slice(0, limit), total: alerts.length });
+    } catch (err) {
+        res.status(500).json({ error: 'Error reading alerts' });
     }
 });
 

@@ -40,13 +40,41 @@ app.get('/api/health', (req, res) => res.json({
 console.log('✅ Mounting rateRoutes at /api');
 app.use('/api', rateRoutes);
 
-// Test Push Endpoint
+// Test Push Endpoint (supports custom type: bcv_usd, bcv_eur, binance_p2p, app_update)
 app.post('/api/test-push', async (req, res) => {
     try {
-        await broadcastNotification("🔔 Prueba de Sistema", "Si recibes esto, las notificaciones están funcionando correctamente.");
-        res.json({ message: 'Notificación enviada' });
+        const { type, title, body } = req.body || {};
+        const finalTitle = title || "🔔 Prueba de La Tasa";
+        const finalBody = body || "Las alertas de BCV, Euro, Binance y actualizaciones están activas.";
+        const result = await broadcastNotification(finalTitle, finalBody, { type: type || 'test' });
+        res.json({ message: 'Notificación procesada', result });
     } catch (error) {
         console.error("Error in test-push:", error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Broadcast "Hay una nueva actualización" push endpoint
+app.post('/api/notify-update', async (req, res) => {
+    try {
+        const adminKey = process.env.ADMIN_KEY;
+        if (adminKey && req.headers['x-admin-key'] !== adminKey) {
+            return res.status(401).json({ error: 'No autorizado' });
+        }
+
+        const { version = '1.0.0', notes } = req.body || {};
+        const title = "🚀 ¡Hay una nueva actualización!";
+        const body = notes || `Ya está disponible la nueva versión ${version} de La Tasa con mejoras y novedades. Abre la app para actualizar.`;
+
+        const result = await broadcastNotification(
+            title,
+            body,
+            { type: 'app_update', version, notes: body },
+            { tagKey: 'alert_updates', accentColor: 'FF10B981' }
+        );
+        res.json({ message: 'Alerta de actualización enviada', result });
+    } catch (error) {
+        console.error("Error in notify-update:", error);
         res.status(500).json({ error: error.message });
     }
 });
