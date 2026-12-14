@@ -3,6 +3,8 @@ import { StyleSheet, Text, View, ScrollView, Animated, TouchableOpacity, Refresh
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Updates from 'expo-updates';
 import * as SplashScreen from 'expo-splash-screen';
+import Constants from 'expo-constants';
+import { OneSignal, LogLevel } from 'react-native-onesignal';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -91,10 +93,53 @@ export default function App() {
       checkAndFetchOTA(false);
     })();
 
+    try {
+      const oneSignalAppId = Constants.expoConfig?.extra?.onesignalAppId || 'd2b69155-b19c-4d4f-a417-b7f2dfd63fe8';
+      if (__DEV__) {
+        OneSignal.Debug.setLogLevel(LogLevel.Warn);
+      }
+      OneSignal.initialize(oneSignalAppId);
+    } catch (e) {
+      console.log('OneSignal init skipped:', e?.message);
+    }
+
     Animated.loop(
       Animated.timing(auroraAnim, { toValue: 1, duration: 20000, useNativeDriver: true })
     ).start();
   }, [checkAndFetchOTA]);
+
+  useEffect(() => {
+    if (!isAppReady || showPrivacy) return;
+
+    const onForeground = (event) => {
+      try {
+        event.getNotification().display();
+      } catch (e) {
+        console.log('Notification display error:', e?.message);
+      }
+      onRefresh?.();
+    };
+
+    const onClick = () => {
+      onRefresh?.();
+    };
+
+    try {
+      OneSignal.Notifications.requestPermission(true).catch(() => {});
+      OneSignal.User.pushSubscription.optIn();
+      OneSignal.Notifications.addEventListener('foregroundWillDisplay', onForeground);
+      OneSignal.Notifications.addEventListener('click', onClick);
+    } catch (e) {
+      console.log('OneSignal listeners error:', e?.message);
+    }
+
+    return () => {
+      try {
+        OneSignal.Notifications.removeEventListener('foregroundWillDisplay', onForeground);
+        OneSignal.Notifications.removeEventListener('click', onClick);
+      } catch {}
+    };
+  }, [isAppReady, showPrivacy]);
 
   const onSplashFinish = useCallback(async () => {
     setIsAppReady(true);

@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Modal, TouchableOpacity, View, Text, ScrollView, Switch, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
+import { OneSignal } from 'react-native-onesignal';
 import { scale, moderateScale, THEMES } from '../styles/theme';
 
 const SettingsMenu = ({
@@ -20,8 +21,44 @@ const SettingsMenu = ({
     theme
 }) => {
     const [checkingUpdate, setCheckingUpdate] = useState(false);
+    const [pushEnabled, setPushEnabled] = useState(true);
     const appVersion = Constants.expoConfig?.version || '1.0.0';
     const updateChannel = Updates.channel || 'default';
+
+    useEffect(() => {
+        if (!visible) return;
+        (async () => {
+            try {
+                const [hasPerm, optedIn] = await Promise.all([
+                    OneSignal.Notifications.getPermissionAsync(),
+                    OneSignal.User.pushSubscription.getOptedInAsync()
+                ]);
+                setPushEnabled(Boolean(hasPerm && optedIn));
+            } catch {
+                // Ignore in Expo Go / web
+            }
+        })();
+    }, [visible]);
+
+    const handleTogglePush = async (value) => {
+        try {
+            if (value) {
+                const granted = await OneSignal.Notifications.requestPermission(true);
+                if (granted) {
+                    OneSignal.User.pushSubscription.optIn();
+                    setPushEnabled(true);
+                } else {
+                    setPushEnabled(false);
+                    Alert.alert('Permiso requerido', 'Activa las notificaciones para La Tasa en los ajustes de tu teléfono.');
+                }
+            } else {
+                OneSignal.User.pushSubscription.optOut();
+                setPushEnabled(false);
+            }
+        } catch {
+            Alert.alert('No disponible', 'Las notificaciones push solo funcionan en el APK instalado.');
+        }
+    };
 
     const handleManualUpdateCheck = async () => {
         if (!onCheckUpdates || checkingUpdate) return;
@@ -75,6 +112,20 @@ const SettingsMenu = ({
                                 <Switch
                                     value={darkMode}
                                     onValueChange={toggleDarkMode}
+                                    trackColor={{ false: '#CBD5E1', true: theme.primary }}
+                                    thumbColor="white"
+                                />
+                            </View>
+
+                            <View style={{ flexDirection: 'row', alignItems: 'center', padding: scale(12), borderBottomWidth: 1, borderBottomColor: activeColors.border }}>
+                                <Ionicons name="notifications-outline" size={18} color={theme.primary} style={{ marginRight: 12 }} />
+                                <View style={{ flex: 1 }}>
+                                    <Text style={{ color: activeColors.textDark }}>Notificaciones de Tasa</Text>
+                                    <Text style={{ color: activeColors.secondary, fontSize: 11 }}>Alertas cuando cambie el BCV</Text>
+                                </View>
+                                <Switch
+                                    value={pushEnabled}
+                                    onValueChange={handleTogglePush}
                                     trackColor={{ false: '#CBD5E1', true: theme.primary }}
                                     thumbColor="white"
                                 />
