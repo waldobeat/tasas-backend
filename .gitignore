@@ -8,3 +8,5 @@ coverage
 mobile/android
 mobile/ios
 .kilo_readall.txt
+*firebase-adminsdk*.json
+firebase-service-account.json

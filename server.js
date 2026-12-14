@@ -20,8 +20,18 @@ const { setupCronJobs } = require('./services/cronService');
 const rateRoutes = require('./routes/rateRoutes');
 const connectDB = require('./config/db');
 const { broadcastNotification, saveToken } = require('./utils/pushNotifications');
+const {
+    initFirebase,
+    trackDownload,
+    trackWebVisit,
+    trackAppOpen,
+    getPublicStats,
+    getAdminStats,
+    isFirebaseConnected
+} = require('./services/firebaseStats');
 
 connectDB();
+initFirebase();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -34,6 +44,7 @@ app.get('/api/version', (req, res) => res.json({ version: '1.3', timestamp: new 
 app.get('/api/health', (req, res) => res.json({
     status: 'ok',
     uptimeSeconds: Math.floor(process.uptime()),
+    firebaseConnected: isFirebaseConnected(),
     timestamp: new Date().toISOString()
 }));
 
@@ -94,42 +105,81 @@ app.post('/api/register-token', (req, res) => {
     }
 });
 
-const STATS_FILE = path.join(__dirname, 'stats.json');
+const UPTODOWN_URL = 'https://la-tasa-dolar-en-venezuela.en.uptodown.com/android';
 
-const readStatsSafe = () => {
+// Download tracking endpoint (APK directo)
+app.get('/api/download', async (req, res) => {
     try {
-        if (fs.existsSync(STATS_FILE)) {
-            return JSON.parse(fs.readFileSync(STATS_FILE, 'utf8'));
-        }
-    } catch (e) {
-        console.warn('Error reading stats.json:', e.message);
-    }
-    return { apk_downloads: 0 };
-};
-
-// Download tracking endpoint
-app.get('/api/download', (req, res) => {
-    try {
-        const stats = readStatsSafe();
-        stats.apk_downloads = (stats.apk_downloads || 0) + 1;
-        fs.writeFileSync(STATS_FILE, JSON.stringify(stats, null, 2));
-        res.redirect('/downloads/app.apk');
+        await Promise.race([
+            trackDownload('apk'),
+            new Promise((resolve) => setTimeout(resolve, 1500))
+        ]);
     } catch (error) {
-        console.error('Error tracking download:', error);
-        res.redirect('/downloads/app.apk');
+        console.error('Error tracking APK download:', error);
+    }
+    res.redirect('/downloads/app.apk');
+});
+
+// Download tracking endpoint (Uptodown)
+app.get('/api/download-uptodown', async (req, res) => {
+    try {
+        await Promise.race([
+            trackDownload('uptodown'),
+            new Promise((resolve) => setTimeout(resolve, 1500))
+        ]);
+    } catch (error) {
+        console.error('Error tracking Uptodown click:', error);
+    }
+    res.redirect(UPTODOWN_URL);
+});
+
+// Web & Mobile visit/open tracking endpoint (Firebase Realtime Database)
+app.post('/api/track', async (req, res) => {
+    try {
+        const { source, visitorId, deviceId, platform, appVersion } = req.body || {};
+
+        if (source === 'web') {
+            const result = await trackWebVisit({ visitorId });
+            return res.json({ ok: true, ...result });
+        }
+
+        if (source === 'app') {
+            const result = await trackAppOpen({ deviceId, platform, appVersion });
+            return res.json({ ok: true, ...result });
+        }
+
+        return res.status(400).json({ error: 'Invalid source (expected "web" or "app")' });
+    } catch (error) {
+        console.error('Error in /api/track:', error);
+        res.status(500).json({ error: 'Error tracking event' });
     }
 });
 
-// Stats endpoint
-app.get('/api/download-stats', (req, res) => {
+// Public stats endpoint
+app.get('/api/download-stats', async (req, res) => {
     try {
-        const offset = parseInt(process.env.DOWNLOAD_OFFSET || '0', 10);
-        const stats = readStatsSafe();
-        res.json({
-            apk_downloads: (stats.apk_downloads || 0) + offset
-        });
+        const stats = await getPublicStats();
+        res.json(stats);
     } catch (error) {
+        console.error('Error in /api/download-stats:', error);
         res.status(500).json({ error: 'Error fetching stats' });
+    }
+});
+
+// Admin stats endpoint (totals + daily breakdown)
+app.get('/api/admin/stats', async (req, res) => {
+    try {
+        const adminKey = process.env.ADMIN_KEY;
+        const providedKey = req.headers['x-admin-key'] || req.query.key;
+        if (adminKey && providedKey !== adminKey) {
+            return res.status(401).json({ error: 'No autorizado' });
+        }
+
+        const stats = await getAdminStats(req.query.days);
+        res.json(stats);
+    } catch (error) {
+        console.error('Error in /api/admin/stats:', error);
+        res.status(500).json({ error: 'Error fetching admin stats' });
     }
 });
 

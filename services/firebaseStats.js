@@ -1,0 +1,394 @@
+const fs = require('fs');
+const path = require('path');
+
+let admin = null;
+try {
+    admin = require('firebase-admin');
+} catch (err) {
+    console.warn('⚠️ firebase-admin no está instalado; usando modo respaldo local.');
+}
+
+const STATS_FILE = path.join(__dirname, '../stats.json');
+const DEFAULT_DATABASE_URL = 'https://latasa-2ae90-default-rtdb.firebaseio.com';
+const PUBLIC_CACHE_TTL_MS = 20 * 1000;
+
+let db = null;
+let firebaseConnected = false;
+let initAttempted = false;
+let publicCache = { data: null, expiresAt: 0 };
+
+function getCaracasDateKey(date = new Date()) {
+    try {
+        return new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'America/Caracas',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+        }).format(date);
+    } catch {
+        return date.toISOString().split('T')[0];
+    }
+}
+
+function sanitizeKey(raw) {
+    if (!raw || typeof raw !== 'string') return '';
+    return raw.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+}
+
+function parseServiceAccount() {
+    const rawEnv = process.env.FIREBASE_SERVICE_ACCOUNT;
+    if (rawEnv && rawEnv.trim()) {
+        const trimmed = rawEnv.trim();
+        try {
+            const jsonText = trimmed.startsWith('{')
+                ? trimmed
+                : Buffer.from(trimmed, 'base64').toString('utf8');
+            const parsed = JSON.parse(jsonText);
+            if (parsed && parsed.private_key) {
+                parsed.private_key = parsed.private_key.replace(/\\n/g, '\n');
+            }
+            return parsed;
+        } catch (err) {
+            console.error('❌ Error parseando FIREBASE_SERVICE_ACCOUNT:', err.message);
+            return null;
+        }
+    }
+
+    const filePath = process.env.FIREBASE_SERVICE_ACCOUNT_PATH;
+    if (filePath) {
+        const resolved = path.isAbsolute(filePath)
+            ? filePath
+            : path.join(__dirname, '..', filePath);
+        if (fs.existsSync(resolved)) {
+            try {
+                const parsed = JSON.parse(fs.readFileSync(resolved, 'utf8'));
+                if (parsed && parsed.private_key) {
+                    parsed.private_key = parsed.private_key.replace(/\\n/g, '\n');
+                }
+                return parsed;
+            } catch (err) {
+                console.error('❌ Error leyendo FIREBASE_SERVICE_ACCOUNT_PATH:', err.message);
+                return null;
+            }
+        }
+    }
+
+    return null;
+}
+
+function initFirebase() {
+    if (initAttempted) return db;
+    initAttempted = true;
+
+    if (!admin) return null;
+
+    const databaseURL = (process.env.FIREBASE_DATABASE_URL || DEFAULT_DATABASE_URL).trim();
+    const serviceAccount = parseServiceAccount();
+
+    if (!serviceAccount) {
+        console.log('ℹ️ FIREBASE_SERVICE_ACCOUNT no configurada; estadísticas usando respaldo local (stats.json).');
+        return null;
+    }
+
+    try {
+        if (!admin.apps.length) {
+            admin.initializeApp({
+                credential: admin.credential.cert(serviceAccount),
+                databaseURL
+            });
+        }
+        db = admin.database();
+        firebaseConnected = true;
+        console.log(`✅ Firebase Realtime Database conectado (${databaseURL})`);
+        return db;
+    } catch (err) {
+        console.error('❌ Error inicializando Firebase Admin:', err.message);
+        db = null;
+        firebaseConnected = false;
+        return null;
+    }
+}
+
+function readLocalStats() {
+    const defaults = {
+        apk_downloads: 0,
+        uptodown_clicks: 0,
+        web_visits: 0,
+        web_unique_visitors: 0,
+        app_opens: 0,
+        app_unique_devices: 0
+    };
+    try {
+        if (fs.existsSync(STATS_FILE)) {
+            const parsed = JSON.parse(fs.readFileSync(STATS_FILE, 'utf8'));
+            return { ...defaults, ...parsed };
+        }
+    } catch (err) {
+        console.warn('⚠️ Error leyendo stats.json:', err.message);
+    }
+    return defaults;
+}
+
+function incrementLocalField(field) {
+    try {
+        const stats = readLocalStats();
+        stats[field] = (stats[field] || 0) + 1;
+        fs.writeFileSync(STATS_FILE, JSON.stringify(stats, null, 2));
+        return stats;
+    } catch (err) {
+        console.warn('⚠️ Error guardando stats.json:', err.message);
+        return null;
+    }
+}
+
+function invalidateCache() {
+    publicCache.expiresAt = 0;
+}
+
+async function trackUniqueEntity(bucket, entityId, uniqueField, extraMeta = {}) {
+    const database = initFirebase();
+    const cleanId = sanitizeKey(entityId);
+    if (!database || !cleanId) return;
+
+    const today = getCaracasDateKey();
+    const nowIso = new Date().toISOString();
+    const entityRef = database.ref(`stats/visitors/${bucket}/${cleanId}`);
+
+    let isNewOverall = false;
+    let isNewToday = false;
+
+    const result = await entityRef.transaction((current) => {
+        if (!current) {
+            isNewOverall = true;
+            isNewToday = true;
+            return {
+                firstSeen: nowIso,
+                lastSeen: nowIso,
+                lastDay: today,
+                count: 1,
+                ...extraMeta
+            };
+        }
+        isNewOverall = false;
+        isNewToday = current.lastDay !== today;
+        return {
+            ...current,
+            ...extraMeta,
+            lastSeen: nowIso,
+            lastDay: today,
+            count: (current.count || 0) + 1
+        };
+    });
+
+    if (result.committed && (isNewOverall || isNewToday)) {
+        const updates = {};
+        if (isNewOverall) {
+            updates[`totals/${uniqueField}`] = admin.database.ServerValue.increment(1);
+        }
+        if (isNewToday) {
+            updates[`daily/${today}/${uniqueField}`] = admin.database.ServerValue.increment(1);
+        }
+        await database.ref('stats').update(updates);
+        invalidateCache();
+    }
+}
+
+async function trackDownload(channel = 'apk') {
+    const field = channel === 'uptodown' ? 'uptodown_clicks' : 'apk_downloads';
+    incrementLocalField(field);
+    invalidateCache();
+
+    const database = initFirebase();
+    if (!database) return { tracked: 'local', field };
+
+    const today = getCaracasDateKey();
+    const inc = admin.database.ServerValue.increment(1);
+
+    try {
+        await database.ref('stats').update({
+            [`totals/${field}`]: inc,
+            [`daily/${today}/${field}`]: inc,
+            lastUpdated: new Date().toISOString()
+        });
+        return { tracked: 'firebase', field };
+    } catch (err) {
+        console.error(`❌ Error registrando ${field} en Firebase:`, err.message);
+        return { tracked: 'local', field, error: err.message };
+    }
+}
+
+async function trackWebVisit({ visitorId } = {}) {
+    incrementLocalField('web_visits');
+    invalidateCache();
+
+    const database = initFirebase();
+    if (!database) return { tracked: 'local' };
+
+    const today = getCaracasDateKey();
+    const inc = admin.database.ServerValue.increment(1);
+
+    try {
+        await database.ref('stats').update({
+            'totals/web_visits': inc,
+            [`daily/${today}/web_visits`]: inc,
+            lastUpdated: new Date().toISOString()
+        });
+
+        if (visitorId) {
+            await trackUniqueEntity('web', visitorId, 'web_unique_visitors');
+        }
+        return { tracked: 'firebase' };
+    } catch (err) {
+        console.error('❌ Error registrando visita web en Firebase:', err.message);
+        return { tracked: 'local', error: err.message };
+    }
+}
+
+async function trackAppOpen({ deviceId, platform = 'android', appVersion = 'unknown' } = {}) {
+    incrementLocalField('app_opens');
+    invalidateCache();
+
+    const database = initFirebase();
+    if (!database) return { tracked: 'local' };
+
+    const today = getCaracasDateKey();
+    const inc = admin.database.ServerValue.increment(1);
+
+    try {
+        await database.ref('stats').update({
+            'totals/app_opens': inc,
+            [`daily/${today}/app_opens`]: inc,
+            lastUpdated: new Date().toISOString()
+        });
+
+        if (deviceId) {
+            await trackUniqueEntity('app', deviceId, 'app_unique_devices', {
+                platform: String(platform).slice(0, 20),
+                appVersion: String(appVersion).slice(0, 20)
+            });
+        }
+        return { tracked: 'firebase' };
+    } catch (err) {
+        console.error('❌ Error registrando apertura de app en Firebase:', err.message);
+        return { tracked: 'local', error: err.message };
+    }
+}
+
+async function getPublicStats() {
+    const now = Date.now();
+    if (publicCache.data && now < publicCache.expiresAt) {
+        return publicCache.data;
+    }
+
+    const offset = parseInt(process.env.DOWNLOAD_OFFSET || '0', 10) || 0;
+    const database = initFirebase();
+
+    if (database) {
+        try {
+            const snap = await database.ref('stats/totals').once('value');
+            const totals = snap.val() || {};
+            const apkDownloads = (totals.apk_downloads || 0) + offset;
+            const uptodownClicks = totals.uptodown_clicks || 0;
+
+            const result = {
+                apk_downloads: apkDownloads,
+                uptodown_clicks: uptodownClicks,
+                total_downloads: apkDownloads + uptodownClicks,
+                web_visits: totals.web_visits || 0,
+                web_unique_visitors: totals.web_unique_visitors || 0,
+                app_opens: totals.app_opens || 0,
+                app_unique_devices: totals.app_unique_devices || 0,
+                source: 'firebase'
+            };
+
+            publicCache = { data: result, expiresAt: now + PUBLIC_CACHE_TTL_MS };
+            return result;
+        } catch (err) {
+            console.error('❌ Error leyendo stats públicas de Firebase:', err.message);
+        }
+    }
+
+    const local = readLocalStats();
+    const apkDownloads = (local.apk_downloads || 0) + offset;
+    const uptodownClicks = local.uptodown_clicks || 0;
+    return {
+        apk_downloads: apkDownloads,
+        uptodown_clicks: uptodownClicks,
+        total_downloads: apkDownloads + uptodownClicks,
+        web_visits: local.web_visits || 0,
+        web_unique_visitors: local.web_unique_visitors || 0,
+        app_opens: local.app_opens || 0,
+        app_unique_devices: local.app_unique_devices || 0,
+        source: 'local'
+    };
+}
+
+async function getAdminStats(days = 30) {
+    const limitDays = Math.min(Math.max(parseInt(days, 10) || 30, 1), 90);
+    const todayKey = getCaracasDateKey();
+    const offset = parseInt(process.env.DOWNLOAD_OFFSET || '0', 10) || 0;
+    const database = initFirebase();
+
+    if (!database) {
+        const local = readLocalStats();
+        return {
+            firebaseConnected: false,
+            databaseURL: (process.env.FIREBASE_DATABASE_URL || DEFAULT_DATABASE_URL).trim(),
+            todayKey,
+            totals: {
+                ...local,
+                apk_downloads: (local.apk_downloads || 0) + offset,
+                total_downloads: (local.apk_downloads || 0) + offset + (local.uptodown_clicks || 0)
+            },
+            today: {},
+            daily: {},
+            note: 'Configura FIREBASE_SERVICE_ACCOUNT en Render para activar la persistencia en Firebase Realtime Database.'
+        };
+    }
+
+    const [totalsSnap, dailySnap, lastUpdatedSnap] = await Promise.all([
+        database.ref('stats/totals').once('value'),
+        database.ref('stats/daily').orderByKey().limitToLast(limitDays).once('value'),
+        database.ref('stats/lastUpdated').once('value')
+    ]);
+
+    const rawTotals = totalsSnap.val() || {};
+    const daily = dailySnap.val() || {};
+    const apkDownloads = (rawTotals.apk_downloads || 0) + offset;
+    const uptodownClicks = rawTotals.uptodown_clicks || 0;
+
+    return {
+        firebaseConnected: true,
+        databaseURL: (process.env.FIREBASE_DATABASE_URL || DEFAULT_DATABASE_URL).trim(),
+        todayKey,
+        lastUpdated: lastUpdatedSnap.val() || null,
+        totals: {
+            web_visits: rawTotals.web_visits || 0,
+            web_unique_visitors: rawTotals.web_unique_visitors || 0,
+            apk_downloads: apkDownloads,
+            uptodown_clicks: uptodownClicks,
+            total_downloads: apkDownloads + uptodownClicks,
+            app_opens: rawTotals.app_opens || 0,
+            app_unique_devices: rawTotals.app_unique_devices || 0
+        },
+        today: daily[todayKey] || {
+            web_visits: 0,
+            web_unique_visitors: 0,
+            apk_downloads: 0,
+            uptodown_clicks: 0,
+            app_opens: 0,
+            app_unique_devices: 0
+        },
+        daily
+    };
+}
+
+module.exports = {
+    initFirebase,
+    trackDownload,
+    trackWebVisit,
+    trackAppOpen,
+    getPublicStats,
+    getAdminStats,
+    isFirebaseConnected: () => firebaseConnected
+};

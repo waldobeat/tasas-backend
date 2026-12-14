@@ -22,6 +22,7 @@ import UpdateModal from './src/components/UpdateModal';
 import { THEMES, LIGHT_PALETTE, DARK_PALETTE } from './src/styles/theme';
 import { useRates } from './src/hooks/useRates';
 import { useAlertSettings } from './src/hooks/useAlertSettings';
+import { trackAppOpen } from './src/utils/telemetry';
 
 const PRIVACY_KEY = 'privacy_accepted_v1';
 const COOKIE_KEY = 'cookies_accepted_v1';
@@ -125,6 +126,7 @@ export default function App() {
       if (savedDarkMode !== null) setDarkMode(savedDarkMode === 'true');
 
       checkAndFetchOTA(false);
+      trackAppOpen();
     })();
 
     try {

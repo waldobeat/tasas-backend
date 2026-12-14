@@ -947,7 +947,7 @@
 
         <!-- APP DOWNLOADS -->
         <section class="download-grid">
-            <a href="/api/download" class="download-card">
+            <a href="/api/download" class="download-card" onclick="window.trackEvent && window.trackEvent('download_apk', { method: 'direct_apk' })">
                 <div>
                     <div style="font-size: 0.72rem; font-weight: 800; color: var(--cyan); letter-spacing: 0.08em; text-transform: uppercase;">App Android Oficial</div>
                     <div style="font-size: 1.15rem; font-weight: 800; margin: 4px 0;">Descargar La Tasa V2 (APK)</div>
@@ -958,7 +958,7 @@
                 </div>
             </a>
 
-            <a href="https://la-tasa-dolar-en-venezuela.en.uptodown.com/android" class="uptodown-card" target="_blank" rel="noopener">
+            <a href="/api/download-uptodown" class="uptodown-card" target="_blank" rel="noopener" onclick="window.trackEvent && window.trackEvent('click_uptodown', { method: 'uptodown' })">
                 <div>
                     <div style="font-size: 0.72rem; font-weight: 800; color: #0284C7; text-transform: uppercase;">Tienda Verificada</div>
                     <div style="font-size: 1rem; font-weight: 800; margin-top: 3px;">También en Uptodown</div>
@@ -1022,6 +1022,7 @@
             try {
                 await navigator.clipboard.writeText(text);
                 showToast(`${label}: ${text}`);
+                if (window.trackEvent) window.trackEvent('copy_rate', { label });
             } catch {
                 showToast('No se pudo copiar automáticamente');
             }
@@ -1342,6 +1343,7 @@
             if (manual) {
                 btn.disabled = true;
                 icon.classList.add('fa-spin');
+                if (window.trackEvent) window.trackEvent('manual_refresh');
             }
 
             try {
@@ -1399,10 +1401,39 @@
             try {
                 const res = await fetch('/api/download-stats');
                 const data = await res.json();
-                if (typeof data.apk_downloads === 'number') {
+                const count = typeof data.total_downloads === 'number'
+                    ? data.total_downloads
+                    : data.apk_downloads;
+                if (typeof count === 'number') {
                     document.getElementById('downloadCounterText').textContent =
-                        `${data.apk_downloads.toLocaleString('es-VE')} descargas · Alertas push y modo offline`;
+                        `${count.toLocaleString('es-VE')} descargas · Alertas push y modo offline`;
                 }
+            } catch {}
+        }
+
+        function getOrCreateVisitorId() {
+            const KEY = 'latasa_web_vid_v1';
+            try {
+                let id = localStorage.getItem(KEY);
+                if (!id) {
+                    id = 'web_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+                    localStorage.setItem(KEY, id);
+                }
+                return id;
+            } catch {
+                return '';
+            }
+        }
+
+        function trackWebVisit() {
+            try {
+                const visitorId = getOrCreateVisitorId();
+                fetch('/api/track', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ source: 'web', visitorId }),
+                    keepalive: true
+                }).catch(() => {});
             } catch {}
         }
 
@@ -1411,7 +1442,40 @@
         fetchRates();
         fetchHistory();
         fetchDownloadStats();
+        trackWebVisit();
         setInterval(() => fetchRates(false), 60000);
+    </script>
+
+    <!-- Firebase Analytics (Web) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+        import { getAnalytics, isSupported, logEvent } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-analytics.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBYtCCm3aAdz9wl4EziRfjIeFXOLlUSoVk",
+            authDomain: "latasa-2ae90.firebaseapp.com",
+            databaseURL: "https://latasa-2ae90-default-rtdb.firebaseio.com",
+            projectId: "latasa-2ae90",
+            storageBucket: "latasa-2ae90.firebasestorage.app",
+            messagingSenderId: "994936699458",
+            appId: "1:994936699458:web:2b6b78b0f95e2400c58bdb",
+            measurementId: "G-KL2Z2FLPL9"
+        };
+
+        try {
+            const app = initializeApp(firebaseConfig);
+            const supported = await isSupported();
+            if (supported) {
+                const analytics = getAnalytics(app);
+                window.trackEvent = (eventName, params = {}) => {
+                    try {
+                        logEvent(analytics, eventName, params);
+                    } catch {}
+                };
+            }
+        } catch (err) {
+            console.warn('Firebase Analytics init skipped:', err?.message);
+        }
     </script>
 </body>
 </html>
