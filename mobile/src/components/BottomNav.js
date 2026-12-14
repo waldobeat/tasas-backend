@@ -4,22 +4,29 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const TABS = [
-    { key: 'market', label: 'Mercado', icon: 'pulse-outline', activeIcon: 'pulse' },
+    { key: 'market', label: 'Inicio', icon: 'home-outline', activeIcon: 'home' },
     { key: 'converter', label: 'Conversor', icon: 'swap-horizontal-outline', activeIcon: 'swap-horizontal' },
-    { key: 'charts', label: 'Gráficos', icon: 'stats-chart-outline', activeIcon: 'stats-chart' },
+    { key: 'charts', label: 'Gráficos', icon: 'analytics-outline', activeIcon: 'analytics' },
     { key: 'alerts', label: 'Alertas', icon: 'notifications-outline', activeIcon: 'notifications' },
 ];
 
-const BottomNav = ({ activeTab, onSelectTab, theme, alertsCount = 0, hasTriggeredTarget = false }) => {
+const BottomNav = ({ activeTab, onSelectTab, activeColors, theme, alertsCount = 0, hasTriggeredTarget = false }) => {
     const insets = useSafeAreaInsets();
-    const accent = theme?.primary || '#00E5FF';
+    const accent = theme?.primary || '#38BDF8';
+    const navBg = activeColors?.navBg || 'rgba(19, 23, 34, 0.94)';
+    const border = activeColors?.border || 'rgba(255,255,255,0.08)';
+    const textMain = activeColors?.textDark || '#F8FAFC';
+    const muted = activeColors?.muted || '#64748B';
 
     return (
-        <View style={[
-            styles.wrapper,
-            { paddingBottom: Math.max(insets.bottom, 10) }
-        ]}>
-            <View style={styles.bar}>
+        <View
+            pointerEvents="box-none"
+            style={[
+                styles.floatingContainer,
+                { bottom: Math.max(insets.bottom, 12) }
+            ]}
+        >
+            <View style={[styles.pillBar, { backgroundColor: navBg, borderColor: border }]}>
                 {TABS.map(tab => {
                     const isActive = activeTab === tab.key;
                     const showBadge = tab.key === 'alerts' && (alertsCount > 0 || hasTriggeredTarget);
@@ -27,29 +34,29 @@ const BottomNav = ({ activeTab, onSelectTab, theme, alertsCount = 0, hasTriggere
                     return (
                         <TouchableOpacity
                             key={tab.key}
-                            activeOpacity={0.8}
+                            activeOpacity={0.75}
                             onPress={() => onSelectTab(tab.key)}
                             style={[
-                                styles.tabBtn,
-                                isActive && { backgroundColor: accent + '1C', borderColor: accent + '45' }
+                                styles.tabItem,
+                                isActive && { backgroundColor: accent + '1C' }
                             ]}
                         >
                             <View style={{ position: 'relative' }}>
                                 <Ionicons
                                     name={isActive ? tab.activeIcon : tab.icon}
-                                    size={21}
-                                    color={isActive ? accent : '#7C8BA1'}
+                                    size={20}
+                                    color={isActive ? accent : muted}
                                 />
                                 {showBadge && (
                                     <View style={[
-                                        styles.badgeDot,
-                                        { backgroundColor: hasTriggeredTarget ? '#EF4444' : '#10B981' }
+                                        styles.dot,
+                                        { backgroundColor: hasTriggeredTarget ? '#EF4444' : '#22C55E' }
                                     ]} />
                                 )}
                             </View>
                             <Text style={[
-                                styles.tabLabel,
-                                { color: isActive ? '#F8FAFC' : '#7C8BA1', fontWeight: isActive ? '800' : '600' }
+                                styles.label,
+                                { color: isActive ? textMain : muted, fontWeight: isActive ? '700' : '500' }
                             ]}>
                                 {tab.label}
                             </Text>
@@ -62,46 +69,45 @@ const BottomNav = ({ activeTab, onSelectTab, theme, alertsCount = 0, hasTriggere
 };
 
 const styles = StyleSheet.create({
-    wrapper: {
+    floatingContainer: {
         position: 'absolute',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        paddingHorizontal: 14,
-        paddingTop: 6,
-        backgroundColor: 'rgba(5, 7, 11, 0.92)',
-        borderTopWidth: 1,
-        borderTopColor: 'rgba(255,255,255,0.08)',
+        left: 16,
+        right: 16,
+        alignItems: 'center',
     },
-    bar: {
+    pillBar: {
+        width: '100%',
+        maxWidth: 440,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        gap: 6,
+        padding: 6,
+        borderRadius: 28,
+        borderWidth: 1,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.28,
+        shadowRadius: 20,
+        elevation: 16,
     },
-    tabBtn: {
+    tabItem: {
         flex: 1,
         alignItems: 'center',
         justifyContent: 'center',
-        paddingVertical: 8,
-        borderRadius: 16,
-        borderWidth: 1,
-        borderColor: 'transparent',
+        paddingVertical: 9,
+        borderRadius: 22,
     },
-    tabLabel: {
-        fontSize: 11,
+    label: {
+        fontSize: 10.5,
         marginTop: 3,
-        letterSpacing: 0.2,
     },
-    badgeDot: {
+    dot: {
         position: 'absolute',
         top: -2,
         right: -4,
-        width: 8,
-        height: 8,
-        borderRadius: 4,
-        borderWidth: 1.5,
-        borderColor: '#05070B',
+        width: 7,
+        height: 7,
+        borderRadius: 3.5,
     },
 });
 

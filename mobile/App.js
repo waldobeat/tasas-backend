@@ -252,12 +252,8 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <View style={{ flex: 1, backgroundColor: '#05070B' }}>
-        <StatusBar style="light" backgroundColor="transparent" translucent={true} />
-
-        {/* Ambient Aurora Glow */}
-        <View style={[styles.ambientOrb, { top: -90, left: -90, backgroundColor: currentTheme.primary, opacity: 0.11 }]} />
-        <View style={[styles.ambientOrb, { top: 240, right: -120, backgroundColor: '#10B981', opacity: 0.08 }]} />
+      <View style={{ flex: 1, backgroundColor: activeColors.bg }}>
+        <StatusBar style={darkMode ? 'light' : 'dark'} backgroundColor="transparent" translucent={true} />
 
         <SafeAreaView style={{ flex: 1 }} edges={['top']}>
           <AppHeader
@@ -283,7 +279,7 @@ export default function App() {
             }
           >
             {date ? (
-              <Text style={styles.dateBar}>{date}</Text>
+              <Text style={[styles.dateBar, { color: activeColors.secondary }]}>{date}</Text>
             ) : null}
 
             {loading && !rates ? (
@@ -297,6 +293,8 @@ export default function App() {
                     valueDate={valueDate}
                     analytics={analytics}
                     triggeredTarget={triggeredTarget}
+                    activeColors={activeColors}
+                    theme={currentTheme}
                     onSelectConvert={handleSelectConvert}
                     onOpenAlerts={() => setActiveTab('alerts')}
                   />
@@ -308,11 +306,13 @@ export default function App() {
                     selectedKey={converterSelection.key}
                     initialAmount={converterSelection.amount}
                     valueDate={valueDate}
+                    activeColors={activeColors}
+                    theme={currentTheme}
                   />
                 )}
 
                 {activeTab === 'charts' && (
-                  <ChartsTab history={history} />
+                  <ChartsTab history={history} activeColors={activeColors} />
                 )}
 
                 {activeTab === 'alerts' && (
@@ -325,6 +325,8 @@ export default function App() {
                     alerts={alerts}
                     onRefreshAlerts={fetchAlerts}
                     onCheckUpdates={() => checkAndFetchOTA(true)}
+                    activeColors={activeColors}
+                    theme={currentTheme}
                   />
                 )}
               </>
@@ -335,6 +337,7 @@ export default function App() {
         <BottomNav
           activeTab={activeTab}
           onSelectTab={setActiveTab}
+          activeColors={activeColors}
           theme={currentTheme}
           alertsCount={alerts.length}
           hasTriggeredTarget={Boolean(triggeredTarget)}
@@ -397,12 +400,10 @@ const styles = StyleSheet.create({
     paddingBottom: 112,
   },
   dateBar: {
-    color: '#64748B',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.2,
-    marginBottom: 12,
-    textAlign: 'center',
+    fontSize: 11.5,
+    fontWeight: '600',
+    marginBottom: 10,
+    paddingHorizontal: 4,
   },
   cookieBanner: {
     position: 'absolute',

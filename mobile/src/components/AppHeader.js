@@ -2,6 +2,13 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
+const getGreeting = () => {
+    const h = new Date().getHours();
+    if (h < 12) return 'Buenos días';
+    if (h < 19) return 'Buenas tardes';
+    return 'Buenas noches';
+};
+
 const AppHeader = ({
     lastUpdated,
     isStale,
@@ -11,51 +18,47 @@ const AppHeader = ({
     alertsCount = 0,
     theme
 }) => {
-    const accent = theme?.primary || '#00E5FF';
+    const accent = theme?.primary || '#38BDF8';
+    const surface = activeColors?.surface || '#131722';
+    const textMain = activeColors?.textDark || '#F8FAFC';
+    const textSub = activeColors?.secondary || '#8E99AD';
+    const border = activeColors?.border || 'rgba(255,255,255,0.07)';
 
     return (
         <View style={styles.header}>
-            <View style={styles.brandGroup}>
-                <View style={[styles.logoBox, { backgroundColor: accent + '1D', borderColor: accent + '50' }]}>
-                    <Ionicons name="flash" size={22} color={accent} />
-                </View>
-
-                <View>
-                    <View style={styles.titleRow}>
-                        <Text style={[styles.brandTitle, { color: activeColors?.textDark || '#FFFFFF' }]}>
-                            La Tasa
-                        </Text>
-                        <View style={[
-                            styles.livePill,
-                            { borderColor: isStale ? 'rgba(245, 158, 11, 0.4)' : 'rgba(16, 185, 129, 0.4)' }
-                        ]}>
-                            <View style={[
-                                styles.liveDot,
-                                { backgroundColor: isStale ? '#F59E0B' : '#10B981' }
-                            ]} />
-                            <Text style={[
-                                styles.liveText,
-                                { color: isStale ? '#FBBF24' : '#34D399' }
-                            ]}>
-                                {isStale ? 'RESPALDO' : 'EN VIVO'}
-                            </Text>
-                        </View>
+            <View style={styles.leftCol}>
+                <View style={styles.brandRow}>
+                    <View style={[styles.brandBadge, { backgroundColor: accent }]}>
+                        <Ionicons name="sparkles" size={15} color="#090B10" />
                     </View>
-
-                    <Text style={styles.subText}>
-                        {lastUpdated ? `🎄 Navidad • Act: ${lastUpdated}` : '🎄 Edición Navidad • Tiempo Real'}
-                    </Text>
+                    <Text style={[styles.brandName, { color: textMain }]}>La Tasa</Text>
+                    <View style={[styles.statusChip, { backgroundColor: surface, borderColor: border }]}>
+                        <View style={[styles.dot, { backgroundColor: isStale ? '#F59E0B' : '#22C55E' }]} />
+                        <Text style={[styles.statusText, { color: textSub }]}>
+                            {isStale ? 'Respaldo' : 'En vivo'}
+                        </Text>
+                    </View>
                 </View>
+
+                <Text style={[styles.greetingText, { color: textSub }]}>
+                    {getGreeting()} {lastUpdated ? `· Act. ${lastUpdated}` : '· Edición Navidad'}
+                </Text>
             </View>
 
             <View style={styles.actions}>
-                <TouchableOpacity onPress={onOpenAlerts} style={styles.iconBtn}>
-                    <Ionicons name="notifications-outline" size={20} color="#E2E8F0" />
-                    {alertsCount > 0 && <View style={styles.alertDot} />}
+                <TouchableOpacity
+                    onPress={onOpenAlerts}
+                    style={[styles.circleBtn, { backgroundColor: surface, borderColor: border }]}
+                >
+                    <Ionicons name="notifications-outline" size={19} color={textMain} />
+                    {alertsCount > 0 && <View style={styles.notifDot} />}
                 </TouchableOpacity>
 
-                <TouchableOpacity onPress={setMenuVisible} style={styles.iconBtn}>
-                    <Ionicons name="options-outline" size={20} color="#E2E8F0" />
+                <TouchableOpacity
+                    onPress={setMenuVisible}
+                    style={[styles.circleBtn, { backgroundColor: surface, borderColor: border }]}
+                >
+                    <Ionicons name="ellipsis-horizontal" size={19} color={textMain} />
                 </TouchableOpacity>
             </View>
         </View>
@@ -67,86 +70,75 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        paddingHorizontal: 16,
+        paddingHorizontal: 18,
         paddingTop: 10,
         paddingBottom: 12,
-        borderBottomWidth: 1,
-        borderBottomColor: 'rgba(255,255,255,0.06)',
     },
-    brandGroup: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 11,
+    leftCol: {
         flex: 1,
+        gap: 3,
     },
-    logoBox: {
-        width: 42,
-        height: 42,
-        borderRadius: 14,
-        borderWidth: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    titleRow: {
+    brandRow: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 8,
     },
-    brandTitle: {
+    brandBadge: {
+        width: 28,
+        height: 28,
+        borderRadius: 10,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    brandName: {
         fontSize: 21,
-        fontWeight: '900',
+        fontWeight: '800',
         letterSpacing: -0.5,
     },
-    livePill: {
+    statusChip: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 5,
-        backgroundColor: 'rgba(255,255,255,0.04)',
-        borderWidth: 1,
-        paddingHorizontal: 8,
-        paddingVertical: 2,
+        paddingHorizontal: 9,
+        paddingVertical: 3,
         borderRadius: 999,
+        borderWidth: 1,
     },
-    liveDot: {
+    dot: {
         width: 6,
         height: 6,
         borderRadius: 3,
     },
-    liveText: {
-        fontSize: 9,
-        fontWeight: '900',
-        letterSpacing: 0.6,
-    },
-    subText: {
-        color: '#7C8BA1',
+    statusText: {
         fontSize: 11,
         fontWeight: '600',
-        marginTop: 2,
+    },
+    greetingText: {
+        fontSize: 12,
+        fontWeight: '500',
     },
     actions: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 8,
     },
-    iconBtn: {
-        width: 38,
-        height: 38,
-        borderRadius: 12,
-        backgroundColor: '#0C1220',
+    circleBtn: {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
         borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.08)',
         justifyContent: 'center',
         alignItems: 'center',
         position: 'relative',
     },
-    alertDot: {
+    notifDot: {
         position: 'absolute',
-        top: 8,
-        right: 8,
+        top: 9,
+        right: 10,
         width: 7,
         height: 7,
         borderRadius: 3.5,
-        backgroundColor: '#10B981',
+        backgroundColor: '#22C55E',
     },
 });
 

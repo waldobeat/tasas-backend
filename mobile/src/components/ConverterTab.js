@@ -6,18 +6,25 @@ import * as Sharing from 'expo-sharing';
 import { formatNumber } from '../utils/helpers';
 
 const RATE_DEFS = {
-    'bcv-usd': { label: 'USD BCV', short: 'USD', color: '#00E5FF' },
+    'bcv-usd': { label: 'USD BCV', short: 'USD', color: '#38BDF8' },
     'bcv-eur': { label: 'EUR BCV', short: 'EUR', color: '#FB923C' },
-    'binance-usd': { label: 'Binance P2P', short: 'USDT', color: '#F0B90B' },
+    'binance-usd': { label: 'Binance', short: 'USDT', color: '#FACC15' },
 };
 
 const KEYPAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', 'BACK'];
 
-const ConverterTab = ({ rates, selectedKey = 'bcv-usd', initialAmount = '', valueDate }) => {
+const ConverterTab = ({ rates, selectedKey = 'bcv-usd', initialAmount = '', valueDate, activeColors, theme }) => {
     const [activeKey, setActiveKey] = useState(selectedKey);
     const [amountStr, setAmountStr] = useState(initialAmount || '10');
-    const [isReversed, setIsReversed] = useState(false); // false = Divisa -> Bs, true = Bs -> Divisa
+    const [isReversed, setIsReversed] = useState(false);
     const receiptRef = useRef();
+
+    const surface = activeColors?.surface || '#131722';
+    const surfaceAlt = activeColors?.surfaceAlt || '#1B2030';
+    const border = activeColors?.border || 'rgba(255,255,255,0.07)';
+    const textMain = activeColors?.textDark || '#F8FAFC';
+    const textSub = activeColors?.secondary || '#8E99AD';
+    const accent = theme?.primary || '#38BDF8';
 
     useEffect(() => {
         if (selectedKey && RATE_DEFS[selectedKey]) {
@@ -68,7 +75,7 @@ const ConverterTab = ({ rates, selectedKey = 'bcv-usd', initialAmount = '', valu
             if (await Sharing.isAvailableAsync()) {
                 await Sharing.shareAsync(uri, {
                     mimeType: 'image/png',
-                    dialogTitle: 'Compartir conversión',
+                    dialogTitle: 'Compartir cálculo',
                     UTI: 'public.png'
                 });
                 return;
@@ -81,7 +88,7 @@ const ConverterTab = ({ rates, selectedKey = 'bcv-usd', initialAmount = '', valu
         const toUnit = isReversed ? meta.short : 'Bs';
         try {
             await Share.share({
-                message: `Conversión La Tasa:\n${amountStr} ${fromUnit} = ${formatNumber(convertedVal)} ${toUnit}\nTasa ${meta.label}: ${formatNumber(activeRate)} Bs`
+                message: `${amountStr} ${fromUnit} = ${formatNumber(convertedVal)} ${toUnit}\nTasa ${meta.label}: ${formatNumber(activeRate)} Bs`
             });
         } catch {}
     };
@@ -90,8 +97,8 @@ const ConverterTab = ({ rates, selectedKey = 'bcv-usd', initialAmount = '', valu
 
     return (
         <View style={styles.container}>
-            {/* Rate selector tabs */}
-            <View style={styles.tabsRow}>
+            {/* Segmented Pill Selector */}
+            <View style={[styles.segmented, { backgroundColor: surface, borderColor: border }]}>
                 {Object.entries(RATE_DEFS).map(([key, def]) => {
                     const active = key === activeKey;
                     return (
@@ -99,11 +106,11 @@ const ConverterTab = ({ rates, selectedKey = 'bcv-usd', initialAmount = '', valu
                             key={key}
                             onPress={() => setActiveKey(key)}
                             style={[
-                                styles.rateTab,
-                                active && { backgroundColor: def.color + '20', borderColor: def.color }
+                                styles.segItem,
+                                active && { backgroundColor: surfaceAlt }
                             ]}
                         >
-                            <Text style={[styles.rateTabText, { color: active ? def.color : '#94A3B8' }]}>
+                            <Text style={[styles.segText, { color: active ? def.color : textSub }]}>
                                 {def.label}
                             </Text>
                         </TouchableOpacity>
@@ -111,64 +118,72 @@ const ConverterTab = ({ rates, selectedKey = 'bcv-usd', initialAmount = '', valu
                 })}
             </View>
 
-            {/* Shareable Exchange Receipt Card */}
-            <View ref={receiptRef} collapsable={false} style={[styles.receiptCard, { borderColor: meta.color + '45' }]}>
-                <View style={styles.receiptHeader}>
-                    <Text style={styles.receiptTitle}>CONVERSOR {meta.label.toUpperCase()}</Text>
-                    <Text style={[styles.receiptRate, { color: meta.color }]}>
-                        {activeRate > 0 ? `${formatNumber(activeRate)} Bs` : '--'}
+            {/* Wise-style Connected Conversion Card */}
+            <View ref={receiptRef} collapsable={false} style={[styles.card, { backgroundColor: surface, borderColor: border }]}>
+                <View style={styles.cardTop}>
+                    <Text style={[styles.rateInfo, { color: textSub }]}>
+                        1 {meta.short} = <Text style={{ color: meta.color, fontWeight: '700' }}>{activeRate > 0 ? `${formatNumber(activeRate)} Bs` : '--'}</Text>
                     </Text>
+                    {valueDate ? (
+                        <Text style={[styles.dateNote, { color: textSub }]}>{valueDate.split(',')[0]}</Text>
+                    ) : null}
                 </View>
 
-                <View style={styles.amountBlock}>
-                    <Text style={styles.directionLabel}>
-                        {isReversed ? 'Bolívares (VES)' : `Divisa (${meta.short})`}
-                    </Text>
-                    <Text style={[styles.amountText, { color: meta.color }]} numberOfLines={1} adjustsFontSizeToFit>
-                        {amountStr} <Text style={styles.unitMuted}>{isReversed ? 'Bs' : meta.short}</Text>
-                    </Text>
+                <View style={[styles.inputBox, { backgroundColor: surfaceAlt }]}>
+                    <View style={{ flex: 1 }}>
+                        <Text style={[styles.boxLabel, { color: textSub }]}>
+                            {isReversed ? 'Envías en Bolívares' : `Monto en ${meta.label}`}
+                        </Text>
+                        <Text style={[styles.bigInput, { color: textMain }]} numberOfLines={1} adjustsFontSizeToFit>
+                            {amountStr}
+                        </Text>
+                    </View>
+                    <View style={[styles.unitBadge, { backgroundColor: surface }]}>
+                        <Text style={[styles.unitText, { color: meta.color }]}>{isReversed ? 'VES' : meta.short}</Text>
+                    </View>
                 </View>
 
-                <View style={styles.swapDivider}>
-                    <View style={styles.dividerLine} />
+                <View style={styles.swapAnchor}>
                     <TouchableOpacity
                         onPress={() => setIsReversed(r => !r)}
-                        style={[styles.swapBtn, { borderColor: meta.color }]}
+                        style={[styles.swapCircle, { backgroundColor: accent }]}
                     >
-                        <Ionicons name="swap-vertical" size={20} color={meta.color} />
+                        <Ionicons name="swap-vertical" size={18} color="#090B10" />
                     </TouchableOpacity>
                 </View>
 
-                <View style={styles.amountBlock}>
-                    <Text style={styles.directionLabel}>
-                        {isReversed ? `Recibes en ${meta.short}` : 'Recibes en Bolívares'}
-                    </Text>
-                    <Text style={styles.resultText} numberOfLines={1} adjustsFontSizeToFit>
-                        {formatNumber(convertedVal)} <Text style={styles.unitMuted}>{isReversed ? meta.short : 'Bs'}</Text>
-                    </Text>
+                <View style={[styles.inputBox, { backgroundColor: surfaceAlt }]}>
+                    <View style={{ flex: 1 }}>
+                        <Text style={[styles.boxLabel, { color: textSub }]}>
+                            {isReversed ? `Equivale en ${meta.short}` : 'Recibes estimado'}
+                        </Text>
+                        <Text style={[styles.bigResult, { color: '#34D399' }]} numberOfLines={1} adjustsFontSizeToFit>
+                            {formatNumber(convertedVal)}
+                        </Text>
+                    </View>
+                    <View style={[styles.unitBadge, { backgroundColor: surface }]}>
+                        <Text style={[styles.unitText, { color: '#34D399' }]}>{isReversed ? meta.short : 'VES'}</Text>
+                    </View>
                 </View>
-
-                {valueDate ? (
-                    <Text style={styles.watermark}>La Tasa • {valueDate}</Text>
-                ) : null}
             </View>
 
-            {/* 3-Rate Simultaneous Comparison */}
+            {/* Simultaneous 3-rate comparison */}
             <View style={styles.compareRow}>
                 {Object.entries(RATE_DEFS).map(([key, def]) => {
                     const r = getNumericRate(key);
                     const val = r > 0 ? (isReversed ? numericAmount / r : numericAmount * r) : 0;
+                    const active = key === activeKey;
                     return (
                         <TouchableOpacity
                             key={key}
                             onPress={() => setActiveKey(key)}
                             style={[
-                                styles.compareBox,
-                                key === activeKey && { borderColor: def.color + '70' }
+                                styles.compareCard,
+                                { backgroundColor: surface, borderColor: active ? def.color + '65' : border }
                             ]}
                         >
-                            <Text style={styles.compareLabel}>{def.label}</Text>
-                            <Text style={[styles.compareVal, { color: def.color }]} numberOfLines={1} adjustsFontSizeToFit>
+                            <Text style={[styles.compareLabel, { color: textSub }]}>{def.label}</Text>
+                            <Text style={[styles.compareVal, { color: active ? def.color : textMain }]} numberOfLines={1} adjustsFontSizeToFit>
                                 {r > 0 ? `${formatNumber(val)} ${isReversed ? def.short : 'Bs'}` : '--'}
                             </Text>
                         </TouchableOpacity>
@@ -176,43 +191,55 @@ const ConverterTab = ({ rates, selectedKey = 'bcv-usd', initialAmount = '', valu
                 })}
             </View>
 
-            {/* Presets */}
+            {/* Quick Presets */}
             <View style={styles.presetsRow}>
                 {presets.map(p => (
-                    <TouchableOpacity key={p} onPress={() => setAmountStr(p)} style={styles.presetChip}>
-                        <Text style={styles.presetText}>{isReversed ? `${p} Bs` : `$${p}`}</Text>
+                    <TouchableOpacity
+                        key={p}
+                        onPress={() => setAmountStr(p)}
+                        style={[styles.presetPill, { backgroundColor: surface, borderColor: border }]}
+                    >
+                        <Text style={[styles.presetText, { color: textMain }]}>
+                            {isReversed ? `${p}` : `$${p}`}
+                        </Text>
                     </TouchableOpacity>
                 ))}
             </View>
 
-            {/* Custom Android Fintech Keypad */}
-            <View style={styles.keypadGrid}>
+            {/* Clean Apple/Revolut Minimal Numpad */}
+            <View style={styles.keypad}>
                 {KEYPAD_KEYS.map(k => (
                     <TouchableOpacity
                         key={k}
+                        activeOpacity={0.6}
                         onPress={() => handleKeyPress(k)}
                         onLongPress={() => { if (k === 'BACK') setAmountStr('0'); }}
-                        style={styles.keyBtn}
+                        style={styles.numKey}
                     >
                         {k === 'BACK' ? (
-                            <Ionicons name="backspace-outline" size={22} color="#F87171" />
+                            <Ionicons name="backspace-outline" size={22} color={textSub} />
                         ) : (
-                            <Text style={styles.keyText}>{k}</Text>
+                            <Text style={[styles.numKeyText, { color: textMain }]}>{k}</Text>
                         )}
                     </TouchableOpacity>
                 ))}
             </View>
 
-            {/* Bottom actions */}
+            {/* Actions */}
             <View style={styles.actionsRow}>
-                <TouchableOpacity onPress={() => setAmountStr('0')} style={styles.clearBtn}>
-                    <Ionicons name="trash-outline" size={18} color="#F87171" />
-                    <Text style={styles.clearBtnText}>Limpiar</Text>
+                <TouchableOpacity
+                    onPress={() => setAmountStr('0')}
+                    style={[styles.resetBtn, { backgroundColor: surface, borderColor: border }]}
+                >
+                    <Text style={[styles.resetText, { color: textSub }]}>Borrar</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity onPress={handleShareReceipt} style={styles.shareBtn}>
-                    <Ionicons name="share-social-outline" size={18} color="#052E16" />
-                    <Text style={styles.shareBtnText}>Compartir cálculo</Text>
+                <TouchableOpacity
+                    onPress={handleShareReceipt}
+                    style={[styles.shareCta, { backgroundColor: accent }]}
+                >
+                    <Ionicons name="share-outline" size={18} color="#090B10" />
+                    <Text style={styles.shareCtaText}>Compartir cálculo</Text>
                 </TouchableOpacity>
             </View>
         </View>
@@ -223,194 +250,172 @@ const styles = StyleSheet.create({
     container: {
         gap: 12,
     },
-    tabsRow: {
+    segmented: {
         flexDirection: 'row',
-        gap: 8,
-    },
-    rateTab: {
-        flex: 1,
-        paddingVertical: 10,
-        borderRadius: 12,
+        padding: 4,
+        borderRadius: 16,
         borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.08)',
-        backgroundColor: '#0C1220',
+        gap: 4,
+    },
+    segItem: {
+        flex: 1,
+        paddingVertical: 9,
+        borderRadius: 12,
         alignItems: 'center',
     },
-    rateTabText: {
-        fontSize: 12,
-        fontWeight: '800',
+    segText: {
+        fontSize: 12.5,
+        fontWeight: '700',
     },
-    receiptCard: {
-        backgroundColor: '#0C1220',
+    card: {
+        borderRadius: 26,
         borderWidth: 1,
-        borderRadius: 22,
-        padding: 18,
+        padding: 16,
+        gap: 8,
     },
-    receiptHeader: {
+    cardTop: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 12,
+        paddingHorizontal: 4,
+        marginBottom: 4,
     },
-    receiptTitle: {
-        color: '#94A3B8',
-        fontSize: 11,
+    rateInfo: {
+        fontSize: 12.5,
+        fontWeight: '500',
+    },
+    dateNote: {
+        fontSize: 11.5,
+    },
+    inputBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        borderRadius: 18,
+        paddingHorizontal: 16,
+        paddingVertical: 14,
+        gap: 10,
+    },
+    boxLabel: {
+        fontSize: 11.5,
+        fontWeight: '500',
+        marginBottom: 2,
+    },
+    bigInput: {
+        fontSize: 30,
         fontWeight: '800',
-        letterSpacing: 1,
+        letterSpacing: -0.8,
     },
-    receiptRate: {
+    bigResult: {
+        fontSize: 30,
+        fontWeight: '800',
+        letterSpacing: -0.8,
+    },
+    unitBadge: {
+        paddingHorizontal: 12,
+        paddingVertical: 7,
+        borderRadius: 12,
+    },
+    unitText: {
         fontSize: 13,
         fontWeight: '800',
     },
-    amountBlock: {
-        paddingVertical: 4,
+    swapAnchor: {
+        alignItems: 'center',
+        marginVertical: -16,
+        zIndex: 5,
     },
-    directionLabel: {
-        color: '#7C8BA1',
-        fontSize: 11,
-        fontWeight: '700',
-        textTransform: 'uppercase',
-    },
-    amountText: {
-        fontSize: 34,
-        fontWeight: '900',
-        marginTop: 2,
-    },
-    resultText: {
-        fontSize: 36,
-        fontWeight: '900',
-        color: '#10B981',
-        marginTop: 2,
-    },
-    unitMuted: {
-        fontSize: 18,
-        fontWeight: '700',
-        color: '#94A3B8',
-    },
-    swapDivider: {
+    swapCircle: {
+        width: 38,
+        height: 38,
+        borderRadius: 19,
         justifyContent: 'center',
         alignItems: 'center',
-        marginVertical: 8,
-    },
-    dividerLine: {
-        position: 'absolute',
-        left: 0,
-        right: 0,
-        height: 1,
-        backgroundColor: 'rgba(255,255,255,0.08)',
-    },
-    swapBtn: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        backgroundColor: '#05070B',
-        borderWidth: 1.5,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    watermark: {
-        color: '#475569',
-        fontSize: 10,
-        textAlign: 'center',
-        marginTop: 10,
-        fontWeight: '600',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.25,
+        shadowRadius: 8,
+        elevation: 6,
     },
     compareRow: {
         flexDirection: 'row',
         gap: 8,
     },
-    compareBox: {
+    compareCard: {
         flex: 1,
-        backgroundColor: '#0C1220',
+        borderRadius: 16,
         borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.07)',
-        borderRadius: 14,
         padding: 10,
+        gap: 3,
     },
     compareLabel: {
-        color: '#7C8BA1',
-        fontSize: 10,
-        fontWeight: '700',
+        fontSize: 10.5,
+        fontWeight: '600',
     },
     compareVal: {
-        fontSize: 13,
+        fontSize: 12.5,
         fontWeight: '800',
-        marginTop: 4,
     },
     presetsRow: {
         flexDirection: 'row',
         gap: 6,
     },
-    presetChip: {
+    presetPill: {
         flex: 1,
-        paddingVertical: 9,
-        borderRadius: 10,
-        backgroundColor: 'rgba(255,255,255,0.04)',
+        paddingVertical: 8,
+        borderRadius: 12,
         borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.08)',
         alignItems: 'center',
     },
     presetText: {
-        color: '#E2E8F0',
         fontSize: 12,
-        fontWeight: '800',
+        fontWeight: '700',
     },
-    keypadGrid: {
+    keypad: {
         flexDirection: 'row',
         flexWrap: 'wrap',
         justifyContent: 'space-between',
-        gap: 8,
+        rowGap: 4,
     },
-    keyBtn: {
-        width: '31.5%',
-        paddingVertical: 13,
-        borderRadius: 14,
-        backgroundColor: '#0F172A',
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.07)',
+    numKey: {
+        width: '32%',
+        paddingVertical: 12,
+        borderRadius: 16,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    keyText: {
-        color: '#F8FAFC',
-        fontSize: 20,
-        fontWeight: '800',
+    numKeyText: {
+        fontSize: 23,
+        fontWeight: '600',
     },
     actionsRow: {
         flexDirection: 'row',
         gap: 10,
     },
-    clearBtn: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 6,
-        paddingHorizontal: 18,
+    resetBtn: {
+        paddingHorizontal: 20,
         paddingVertical: 14,
-        borderRadius: 14,
-        backgroundColor: 'rgba(239, 68, 68, 0.12)',
+        borderRadius: 16,
         borderWidth: 1,
-        borderColor: 'rgba(239, 68, 68, 0.35)',
+        justifyContent: 'center',
+        alignItems: 'center',
     },
-    clearBtnText: {
-        color: '#F87171',
-        fontSize: 13,
-        fontWeight: '800',
+    resetText: {
+        fontSize: 13.5,
+        fontWeight: '700',
     },
-    shareBtn: {
+    shareCta: {
         flex: 1,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         gap: 8,
         paddingVertical: 14,
-        borderRadius: 14,
-        backgroundColor: '#10B981',
+        borderRadius: 16,
     },
-    shareBtnText: {
-        color: '#052E16',
+    shareCtaText: {
+        color: '#090B10',
         fontSize: 14,
-        fontWeight: '900',
+        fontWeight: '800',
     },
 });
 

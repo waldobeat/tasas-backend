@@ -14,136 +14,108 @@ const UpdateModal = ({
     onClose
 }) => {
     const spinAnim = useRef(new Animated.Value(0)).current;
-    const pulseAnim = useRef(new Animated.Value(1)).current;
+    const surface = activeColors?.surface || '#131722';
+    const textMain = activeColors?.textDark || '#F8FAFC';
+    const textSub = activeColors?.secondary || '#8E99AD';
+    const border = activeColors?.border || 'rgba(255,255,255,0.08)';
+    const accent = isUpdatePending ? '#22C55E' : (theme?.primary || '#38BDF8');
 
     useEffect(() => {
-        if (!visible) return;
-
-        const spinLoop = Animated.loop(
+        if (!visible || !isDownloading) return;
+        const loop = Animated.loop(
             Animated.timing(spinAnim, {
                 toValue: 1,
-                duration: 1400,
+                duration: 1300,
                 easing: Easing.linear,
                 useNativeDriver: true,
             })
         );
-
-        const pulseLoop = Animated.loop(
-            Animated.sequence([
-                Animated.timing(pulseAnim, { toValue: 1.08, duration: 700, useNativeDriver: true }),
-                Animated.timing(pulseAnim, { toValue: 1, duration: 700, useNativeDriver: true }),
-            ])
-        );
-
-        if (isDownloading) {
-            spinLoop.start();
-        } else {
-            pulseLoop.start();
-        }
-
+        loop.start();
         return () => {
-            spinLoop.stop();
-            pulseLoop.stop();
+            loop.stop();
             spinAnim.stopAnimation();
-            pulseAnim.stopAnimation();
         };
-    }, [visible, isDownloading, spinAnim, pulseAnim]);
+    }, [visible, isDownloading, spinAnim]);
 
-    const spin = spinAnim.interpolate({
-        inputRange: [0, 1],
-        outputRange: ['0deg', '360deg'],
-    });
-
-    const accentColor = isUpdatePending ? '#10B981' : (theme?.primary || '#00E5FF');
+    const spin = spinAnim.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
 
     return (
         <Modal visible={visible} animationType="fade" transparent>
             <View style={{
                 flex: 1,
-                backgroundColor: 'rgba(4, 8, 16, 0.88)',
+                backgroundColor: 'rgba(9, 11, 16, 0.78)',
                 justifyContent: 'center',
                 alignItems: 'center',
-                padding: 20
+                padding: 22
             }}>
                 <View style={{
-                    backgroundColor: '#0F172A',
-                    padding: 28,
+                    backgroundColor: surface,
+                    padding: 26,
                     borderRadius: 28,
                     width: '100%',
-                    maxWidth: 380,
+                    maxWidth: 360,
                     alignItems: 'center',
                     borderWidth: 1,
-                    borderColor: accentColor + '55',
-                    shadowColor: accentColor,
-                    shadowOffset: { width: 0, height: 8 },
-                    shadowOpacity: 0.3,
-                    shadowRadius: 20,
-                    elevation: 20,
+                    borderColor: border,
                 }}>
                     {!isDownloading && (
                         <TouchableOpacity
                             onPress={onClose}
                             style={{
                                 position: 'absolute',
-                                top: 18,
-                                right: 18,
-                                backgroundColor: 'rgba(255,255,255,0.06)',
+                                top: 16,
+                                right: 16,
                                 padding: 8,
-                                borderRadius: 20
                             }}
                         >
-                            <Ionicons name="close" size={20} color={activeColors?.secondary || '#94A3B8'} />
+                            <Ionicons name="close" size={20} color={textSub} />
                         </TouchableOpacity>
                     )}
 
                     <Animated.View style={{
-                        width: 78,
-                        height: 78,
-                        borderRadius: 39,
-                        backgroundColor: accentColor + '18',
-                        borderWidth: 1,
-                        borderColor: accentColor + '50',
+                        width: 64,
+                        height: 64,
+                        borderRadius: 22,
+                        backgroundColor: accent + '1A',
                         justifyContent: 'center',
                         alignItems: 'center',
                         marginBottom: 14,
-                        transform: isDownloading ? [{ rotate: spin }] : [{ scale: pulseAnim }]
+                        transform: isDownloading ? [{ rotate: spin }] : []
                     }}>
                         <Ionicons
                             name={isUpdatePending ? 'checkmark-circle' : 'sync'}
-                            size={42}
-                            color={accentColor}
+                            size={34}
+                            color={accent}
                         />
                     </Animated.View>
 
                     <Text style={{
-                        color: '#F8FAFC',
-                        fontSize: 22,
-                        fontWeight: '900',
-                        marginTop: 4,
+                        color: textMain,
+                        fontSize: 20,
+                        fontWeight: '800',
                         textAlign: 'center',
-                        letterSpacing: -0.4
                     }}>
-                        {isUpdatePending ? '¡Actualización lista!' : 'Actualizando...'}
+                        {isUpdatePending ? 'Actualización lista' : 'Actualizando...'}
                     </Text>
 
                     <Text style={{
-                        color: '#94A3B8',
+                        color: textSub,
                         textAlign: 'center',
-                        marginTop: 10,
-                        fontSize: 14,
+                        marginTop: 8,
+                        fontSize: 13.5,
                         lineHeight: 20
                     }}>
                         {isUpdatePending
-                            ? 'La nueva versión de La Tasa ya está descargada. Reinicia para aplicar los cambios.'
-                            : 'Descargando mejoras y novedades navideñas. Por favor espera un momento...'}
+                            ? 'La nueva versión ya está descargada. Reinicia para aplicarla.'
+                            : 'Descargando las últimas mejoras de La Tasa. Un momento...'}
                     </Text>
 
                     <View style={{
                         width: '100%',
-                        height: 8,
+                        height: 6,
                         backgroundColor: 'rgba(255,255,255,0.08)',
-                        borderRadius: 10,
-                        marginTop: 24,
+                        borderRadius: 999,
+                        marginTop: 22,
                         overflow: 'hidden'
                     }}>
                         <Animated.View style={{
@@ -152,8 +124,8 @@ const UpdateModal = ({
                                 outputRange: ['0%', '100%']
                             }),
                             height: '100%',
-                            backgroundColor: accentColor,
-                            borderRadius: 10
+                            backgroundColor: accent,
+                            borderRadius: 999
                         }} />
                     </View>
 
@@ -162,41 +134,35 @@ const UpdateModal = ({
                             onPress={async () => {
                                 try {
                                     await Updates.reloadAsync();
-                                } catch (e) {
-                                    console.log("Manual reload failed:", e);
+                                } catch {
                                     onClose?.();
                                 }
                             }}
                             style={{
-                                marginTop: 24,
-                                backgroundColor: accentColor,
-                                paddingVertical: 15,
+                                marginTop: 22,
+                                backgroundColor: accent,
+                                paddingVertical: 14,
                                 width: '100%',
                                 borderRadius: 16,
-                                shadowColor: accentColor,
-                                shadowOffset: { width: 0, height: 4 },
-                                shadowOpacity: 0.35,
-                                shadowRadius: 8,
-                                elevation: 6
                             }}
                         >
                             <Text style={{
-                                color: '#052E16',
-                                fontWeight: '900',
+                                color: '#090B10',
+                                fontWeight: '800',
                                 textAlign: 'center',
-                                fontSize: 15
+                                fontSize: 14.5
                             }}>
-                                Reiniciar y aplicar ahora
+                                Reiniciar ahora
                             </Text>
                         </TouchableOpacity>
                     ) : (
                         <Text style={{
-                            color: accentColor,
-                            marginTop: 12,
+                            color: textSub,
+                            marginTop: 10,
                             fontSize: 12,
-                            fontWeight: '700'
+                            fontWeight: '600'
                         }}>
-                            {Math.round((downloadProgress || 0) * 100)}% completado
+                            {Math.round((downloadProgress || 0) * 100)}%
                         </Text>
                     )}
                 </View>

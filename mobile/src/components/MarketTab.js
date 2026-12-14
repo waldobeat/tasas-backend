@@ -1,124 +1,10 @@
-import React, { useRef, useMemo } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Share, Linking } from 'react-native';
+import React, { useRef, useMemo, useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Share, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import Sparkline from './Sparkline';
 import { formatNumber } from '../utils/helpers';
-
-const MarketRateCard = ({
-    id,
-    title,
-    subtitle,
-    badge,
-    rateValue,
-    delta,
-    sparkData,
-    footerText,
-    accentColor,
-    iconName,
-    onConvert,
-}) => {
-    const cardRef = useRef();
-    const displayRate = formatNumber(rateValue);
-
-    const handleShare = async () => {
-        try {
-            const uri = await captureRef(cardRef, { format: 'png', quality: 1, result: 'tmpfile' });
-            if (await Sharing.isAvailableAsync()) {
-                await Sharing.shareAsync(uri, {
-                    mimeType: 'image/png',
-                    dialogTitle: `Compartir ${title}`,
-                    UTI: 'public.png'
-                });
-                return;
-            }
-        } catch (e) {
-            console.log('Image share fallback:', e?.message);
-        }
-
-        try {
-            await Share.share({
-                message: `${title}: ${displayRate} Bs.\nConsulta BCV, Euro y Binance P2P en La Tasa.\nhttps://tasas-backend.onrender.com`
-            });
-        } catch {}
-    };
-
-    const hasDelta = delta && Number.isFinite(delta.pct) && Math.abs(delta.pct) >= 0.01;
-    const isUp = delta ? delta.pct >= 0 : true;
-
-    return (
-        <View
-            ref={cardRef}
-            collapsable={false}
-            style={[styles.rateCard, { borderColor: accentColor + '38' }]}
-        >
-            {/* Top row: Icon + Title + Delta + Share */}
-            <View style={styles.cardTopRow}>
-                <View style={styles.titleGroup}>
-                    <View style={[styles.iconBox, { backgroundColor: accentColor + '1D', borderColor: accentColor + '45' }]}>
-                        <Ionicons name={iconName} size={22} color={accentColor} />
-                    </View>
-                    <View>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                            <Text style={styles.cardTitle}>{title}</Text>
-                            <View style={[styles.tagPill, { backgroundColor: accentColor + '18' }]}>
-                                <Text style={[styles.tagText, { color: accentColor }]}>{badge}</Text>
-                            </View>
-                        </View>
-                        <Text style={styles.cardSubtitle}>{subtitle}</Text>
-                    </View>
-                </View>
-
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    {hasDelta && (
-                        <View style={[
-                            styles.deltaPill,
-                            { backgroundColor: isUp ? 'rgba(16, 185, 129, 0.14)' : 'rgba(239, 68, 68, 0.14)' }
-                        ]}>
-                            <Ionicons
-                                name={isUp ? 'trending-up' : 'trending-down'}
-                                size={12}
-                                color={isUp ? '#10B981' : '#EF4444'}
-                            />
-                            <Text style={{ color: isUp ? '#10B981' : '#EF4444', fontSize: 11, fontWeight: '800' }}>
-                                {isUp ? '+' : ''}{delta.pct.toFixed(2)}%
-                            </Text>
-                        </View>
-                    )}
-
-                    <TouchableOpacity onPress={handleShare} style={styles.shareIconBtn}>
-                        <Ionicons name="share-social-outline" size={18} color="#CBD5E1" />
-                    </TouchableOpacity>
-                </View>
-            </View>
-
-            {/* Middle row: Price + Inline Sparkline */}
-            <View style={styles.priceRow}>
-                <View style={{ flex: 1 }}>
-                    <Text style={[styles.rateValue, { color: '#FFFFFF' }]}>
-                        {displayRate}
-                        <Text style={[styles.rateUnit, { color: accentColor }]}> Bs</Text>
-                    </Text>
-                </View>
-
-                <Sparkline data={sparkData} color={accentColor} idSuffix={id} />
-            </View>
-
-            {/* Footer row: Info + Convert button */}
-            <View style={styles.cardFooter}>
-                <Text style={styles.footerInfo} numberOfLines={1}>{footerText}</Text>
-                <TouchableOpacity
-                    onPress={() => onConvert(id)}
-                    style={[styles.convertBtn, { backgroundColor: accentColor + '20', borderColor: accentColor + '50' }]}
-                >
-                    <Ionicons name="calculator" size={15} color={accentColor} />
-                    <Text style={[styles.convertBtnText, { color: accentColor }]}>CONVERTIR</Text>
-                </TouchableOpacity>
-            </View>
-        </View>
-    );
-};
 
 const MarketTab = ({
     rates,
@@ -126,9 +12,21 @@ const MarketTab = ({
     valueDate,
     analytics,
     triggeredTarget,
+    activeColors,
+    theme,
     onSelectConvert,
     onOpenAlerts,
 }) => {
+    const heroRef = useRef();
+    const [quickMode, setQuickMode] = useState('bcv'); // 'bcv' | 'binance'
+
+    const surface = activeColors?.surface || '#131722';
+    const surfaceAlt = activeColors?.surfaceAlt || '#1B2030';
+    const border = activeColors?.border || 'rgba(255,255,255,0.07)';
+    const textMain = activeColors?.textDark || '#F8FAFC';
+    const textSub = activeColors?.secondary || '#8E99AD';
+    const accent = theme?.primary || '#38BDF8';
+
     const bcvUsd = parseFloat(rates?.bdv?.usd?.rate) || 0;
     const bcvEur = parseFloat(rates?.bdv?.eur?.rate) || 0;
     const binanceUsd = parseFloat(rates?.binance?.usd?.rate) || 0;
@@ -144,142 +42,256 @@ const MarketTab = ({
 
     const spread = analytics?.spread;
     const ratio = analytics?.eurUsdRatio;
-    const bcvSharePct = (bcvUsd > 0 && binanceUsd > 0)
-        ? Math.min(95, Math.max(25, (bcvUsd / binanceUsd) * 100))
-        : 80;
+    const usdDelta = analytics?.deltas?.bcvUsd;
+    const eurDelta = analytics?.deltas?.bcvEur;
+    const binDelta = analytics?.deltas?.binanceUsd;
 
-    const minBinance = rates?.binance?.usd?.min;
-    const maxBinance = rates?.binance?.usd?.max;
+    const handleShareHero = async () => {
+        try {
+            const uri = await captureRef(heroRef, { format: 'png', quality: 1, result: 'tmpfile' });
+            if (await Sharing.isAvailableAsync()) {
+                await Sharing.shareAsync(uri, {
+                    mimeType: 'image/png',
+                    dialogTitle: 'Compartir tasas de hoy',
+                    UTI: 'public.png'
+                });
+                return;
+            }
+        } catch (e) {
+            console.log('Share image fallback:', e?.message);
+        }
+
+        try {
+            await Share.share({
+                message: `Tasas de hoy en La Tasa:\nDólar BCV: ${formatNumber(bcvUsd)} Bs\nEuro BCV: ${formatNumber(bcvEur)} Bs\nBinance P2P: ${formatNumber(binanceUsd)} Bs`
+            });
+        } catch {}
+    };
+
+    const renderDeltaPill = (delta) => {
+        if (!delta || !Number.isFinite(delta.pct) || Math.abs(delta.pct) < 0.01) return null;
+        const up = delta.pct >= 0;
+        const fg = up ? '#22C55E' : '#EF4444';
+        const bg = up ? 'rgba(34, 197, 94, 0.14)' : 'rgba(239, 68, 68, 0.14)';
+        return (
+            <View style={[styles.deltaChip, { backgroundColor: bg }]}>
+                <Ionicons name={up ? 'arrow-up' : 'arrow-down'} size={11} color={fg} />
+                <Text style={{ color: fg, fontSize: 11, fontWeight: '700' }}>
+                    {Math.abs(delta.pct).toFixed(2)}%
+                </Text>
+            </View>
+        );
+    };
+
+    const quickBaseRate = quickMode === 'bcv' ? bcvUsd : binanceUsd;
+    const quickColor = quickMode === 'bcv' ? '#38BDF8' : '#FACC15';
 
     return (
         <View style={styles.container}>
             {/* Triggered Target Alert Banner */}
             {triggeredTarget && (
-                <TouchableOpacity onPress={onOpenAlerts} style={styles.alertBanner}>
-                    <Ionicons name="flash" size={18} color="#FDE68A" />
-                    <View style={{ flex: 1 }}>
-                        <Text style={styles.alertBannerTitle}>¡Meta de precio alcanzada!</Text>
-                        <Text style={styles.alertBannerBody}>
-                            {triggeredTarget.label}: {formatNumber(triggeredTarget.currentRate)} Bs (meta {formatNumber(triggeredTarget.targetVal)} Bs)
-                        </Text>
-                    </View>
-                    <Ionicons name="chevron-forward" size={18} color="#FDE68A" />
+                <TouchableOpacity
+                    onPress={onOpenAlerts}
+                    style={[styles.alertPillBanner, { backgroundColor: 'rgba(245, 158, 11, 0.14)', borderColor: 'rgba(245, 158, 11, 0.35)' }]}
+                >
+                    <Ionicons name="sparkles" size={16} color="#FBBF24" />
+                    <Text style={[styles.alertBannerText, { color: textMain }]} numberOfLines={1}>
+                        Meta alcanzada: {triggeredTarget.label} en {formatNumber(triggeredTarget.currentRate)} Bs
+                    </Text>
+                    <Ionicons name="chevron-forward" size={16} color="#FBBF24" />
                 </TouchableOpacity>
             )}
 
-            {/* Hero Spread / Brecha Card */}
-            {spread && (
-                <View style={styles.spreadHero}>
-                    <View style={styles.spreadHeader}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                            <View style={styles.spreadIcon}>
-                                <Ionicons name="analytics" size={18} color="#10B981" />
-                            </View>
-                            <View>
-                                <Text style={styles.spreadLabel}>BRECHA CAMBIARIA</Text>
-                                <Text style={styles.spreadSub}>Binance P2P vs Dólar BCV</Text>
-                            </View>
+            {/* Hero Primary Rate Card (BCV USD) */}
+            <View
+                ref={heroRef}
+                collapsable={false}
+                style={[styles.heroCard, { backgroundColor: surface, borderColor: border }]}
+            >
+                <View style={styles.heroTopRow}>
+                    <View style={styles.heroBadgeGroup}>
+                        <View style={[styles.currencyDot, { backgroundColor: 'rgba(56, 189, 248, 0.16)' }]}>
+                            <Ionicons name="logo-usd" size={17} color="#38BDF8" />
                         </View>
-                        <View style={styles.spreadPctBadge}>
-                            <Text style={styles.spreadPctText}>+{spread.percentage.toFixed(2)}%</Text>
+                        <View>
+                            <Text style={[styles.heroLabel, { color: textMain }]}>Dólar oficial</Text>
+                            <Text style={[styles.heroSub, { color: textSub }]}>Banco Central de Venezuela</Text>
                         </View>
                     </View>
 
-                    <View style={styles.spreadBarTrack}>
-                        <View style={[styles.spreadBarFill, { width: `${bcvSharePct.toFixed(0)}%` }]} />
-                    </View>
-
-                    <View style={styles.spreadMetricsRow}>
-                        <Text style={styles.spreadMetricText}>
-                            Diferencia: <Text style={{ color: '#F8FAFC', fontWeight: '800' }}>{formatNumber(spread.diffBs)} Bs</Text>
-                        </Text>
-                        <Text style={styles.spreadMetricText}>
-                            Por cada $100: <Text style={{ color: '#10B981', fontWeight: '800' }}>{formatNumber(spread.diffBs * 100)} Bs</Text>
-                        </Text>
-                    </View>
-                </View>
-            )}
-
-            {/* Rate Cards */}
-            {bcvUsd > 0 ? (
-                <MarketRateCard
-                    id="bcv-usd"
-                    title="Dólar BCV"
-                    subtitle="Banco Central de Venezuela"
-                    badge="USD"
-                    rateValue={bcvUsd}
-                    delta={analytics?.deltas?.bcvUsd}
-                    sparkData={sparkSeries.bcvUsd}
-                    footerText={valueDate ? `Fecha Valor: ${valueDate}` : 'Tasa Oficial BCV'}
-                    accentColor="#00E5FF"
-                    iconName="logo-usd"
-                    onConvert={onSelectConvert}
-                />
-            ) : null}
-
-            {bcvEur > 0 ? (
-                <MarketRateCard
-                    id="bcv-eur"
-                    title="Euro BCV"
-                    subtitle="Banco Central de Venezuela"
-                    badge="EUR"
-                    rateValue={bcvEur}
-                    delta={analytics?.deltas?.bcvEur}
-                    sparkData={sparkSeries.bcvEur}
-                    footerText={ratio ? `Relación EUR/USD: ${ratio.toFixed(4)}` : 'Tasa Oficial BCV'}
-                    accentColor="#FB923C"
-                    iconName="logo-euro"
-                    onConvert={onSelectConvert}
-                />
-            ) : null}
-
-            {binanceUsd > 0 ? (
-                <MarketRateCard
-                    id="binance-usd"
-                    title="Binance P2P"
-                    subtitle="Promedio Top 5 Mercado"
-                    badge="USDT"
-                    rateValue={binanceUsd}
-                    delta={analytics?.deltas?.binanceUsd}
-                    sparkData={sparkSeries.binance}
-                    footerText={(minBinance && maxBinance)
-                        ? `Rango: ${formatNumber(minBinance)} - ${formatNumber(maxBinance)} Bs`
-                        : 'Mercado P2P en Tiempo Real'}
-                    accentColor="#F0B90B"
-                    iconName="swap-vertical"
-                    onConvert={onSelectConvert}
-                />
-            ) : null}
-
-            {/* Quick Amounts Reference Strip */}
-            {(bcvUsd > 0 || binanceUsd > 0) && (
-                <View style={styles.quickTableCard}>
-                    <Text style={styles.quickTableTitle}>REFERENCIA RÁPIDA HOY</Text>
-                    <View style={styles.quickRowHeader}>
-                        <Text style={[styles.quickCol, { color: '#94A3B8' }]}>Monto</Text>
-                        <Text style={[styles.quickCol, { color: '#00E5FF', textAlign: 'right' }]}>BCV</Text>
-                        <Text style={[styles.quickCol, { color: '#F0B90B', textAlign: 'right' }]}>Binance</Text>
-                    </View>
-                    {[5, 10, 20, 50, 100].map(amt => (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        {renderDeltaPill(usdDelta)}
                         <TouchableOpacity
-                            key={amt}
-                            onPress={() => onSelectConvert('bcv-usd', String(amt))}
-                            style={styles.quickRow}
+                            onPress={handleShareHero}
+                            style={[styles.miniCircleBtn, { backgroundColor: surfaceAlt }]}
                         >
-                            <Text style={[styles.quickCol, { color: '#F8FAFC', fontWeight: '800' }]}>${amt}</Text>
-                            <Text style={[styles.quickCol, { color: '#E2E8F0', textAlign: 'right' }]}>
-                                {bcvUsd > 0 ? `${formatNumber(amt * bcvUsd)} Bs` : '--'}
-                            </Text>
-                            <Text style={[styles.quickCol, { color: '#FDE68A', textAlign: 'right', fontWeight: '700' }]}>
-                                {binanceUsd > 0 ? `${formatNumber(amt * binanceUsd)} Bs` : '--'}
-                            </Text>
+                            <Ionicons name="share-outline" size={16} color={textMain} />
                         </TouchableOpacity>
-                    ))}
+                    </View>
+                </View>
+
+                <View style={styles.heroMidRow}>
+                    <View style={{ flex: 1 }}>
+                        <Text style={[styles.heroPrice, { color: textMain }]} numberOfLines={1} adjustsFontSizeToFit>
+                            {bcvUsd > 0 ? formatNumber(bcvUsd) : '--'}
+                            <Text style={[styles.heroCurrency, { color: textSub }]}> Bs</Text>
+                        </Text>
+                        {valueDate ? (
+                            <View style={[styles.dateChip, { backgroundColor: surfaceAlt }]}>
+                                <Ionicons name="calendar-outline" size={12} color={accent} />
+                                <Text style={[styles.dateChipText, { color: textSub }]}>{valueDate}</Text>
+                            </View>
+                        ) : null}
+                    </View>
+
+                    <Sparkline data={sparkSeries.bcvUsd} color="#38BDF8" width={100} height={44} idSuffix="hero-usd" />
+                </View>
+
+                <View style={styles.heroActions}>
+                    <TouchableOpacity
+                        onPress={() => onSelectConvert('bcv-usd')}
+                        style={[styles.primaryPillBtn, { backgroundColor: accent }]}
+                    >
+                        <Ionicons name="swap-horizontal" size={16} color="#090B10" />
+                        <Text style={styles.primaryPillText}>Convertir USD</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        onPress={() => onSelectConvert('binance-usd')}
+                        style={[styles.secondaryPillBtn, { backgroundColor: surfaceAlt }]}
+                    >
+                        <Text style={[styles.secondaryPillText, { color: textMain }]}>Ir a Binance</Text>
+                    </TouchableOpacity>
+                </View>
+            </View>
+
+            {/* 2-Column Modern Bento Row: Euro BCV & Binance P2P */}
+            <View style={styles.bentoRow}>
+                {/* Euro BCV Tile */}
+                <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={() => onSelectConvert('bcv-eur')}
+                    style={[styles.bentoTile, { backgroundColor: surface, borderColor: border }]}
+                >
+                    <View style={styles.tileTop}>
+                        <View style={[styles.tileIcon, { backgroundColor: 'rgba(251, 146, 60, 0.15)' }]}>
+                            <Ionicons name="logo-euro" size={16} color="#FB923C" />
+                        </View>
+                        {renderDeltaPill(eurDelta)}
+                    </View>
+
+                    <Text style={[styles.tileTitle, { color: textSub }]}>Euro BCV</Text>
+                    <Text style={[styles.tilePrice, { color: textMain }]} numberOfLines={1} adjustsFontSizeToFit>
+                        {bcvEur > 0 ? `${formatNumber(bcvEur)}` : '--'}
+                        <Text style={{ fontSize: 13, color: textSub, fontWeight: '600' }}> Bs</Text>
+                    </Text>
+
+                    <View style={styles.tileSpark}>
+                        <Sparkline data={sparkSeries.bcvEur} color="#FB923C" width={118} height={32} idSuffix="bento-eur" />
+                    </View>
+
+                    <Text style={[styles.tileMeta, { color: textSub }]}>
+                        {ratio ? `1 EUR = ${ratio.toFixed(2)} USD` : 'Oficial BCV'}
+                    </Text>
+                </TouchableOpacity>
+
+                {/* Binance P2P Tile */}
+                <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={() => onSelectConvert('binance-usd')}
+                    style={[styles.bentoTile, { backgroundColor: surface, borderColor: border }]}
+                >
+                    <View style={styles.tileTop}>
+                        <View style={[styles.tileIcon, { backgroundColor: 'rgba(250, 204, 21, 0.15)' }]}>
+                            <Ionicons name="flash" size={16} color="#FACC15" />
+                        </View>
+                        {renderDeltaPill(binDelta)}
+                    </View>
+
+                    <Text style={[styles.tileTitle, { color: textSub }]}>Binance P2P</Text>
+                    <Text style={[styles.tilePrice, { color: textMain }]} numberOfLines={1} adjustsFontSizeToFit>
+                        {binanceUsd > 0 ? `${formatNumber(binanceUsd)}` : '--'}
+                        <Text style={{ fontSize: 13, color: textSub, fontWeight: '600' }}> Bs</Text>
+                    </Text>
+
+                    <View style={styles.tileSpark}>
+                        <Sparkline data={sparkSeries.binance} color="#FACC15" width={118} height={32} idSuffix="bento-bin" />
+                    </View>
+
+                    <Text style={[styles.tileMeta, { color: textSub }]} numberOfLines={1}>
+                        Promedio USDT
+                    </Text>
+                </TouchableOpacity>
+            </View>
+
+            {/* Clean Spread / Brecha Card */}
+            {spread && (
+                <View style={[styles.spreadCard, { backgroundColor: surface, borderColor: border }]}>
+                    <View style={styles.spreadTop}>
+                        <View>
+                            <Text style={[styles.spreadTitle, { color: textMain }]}>Brecha cambiaria</Text>
+                            <Text style={[styles.spreadSub, { color: textSub }]}>
+                                Diferencia Binance vs BCV · {formatNumber(spread.diffBs)} Bs
+                            </Text>
+                        </View>
+                        <View style={[styles.spreadBadge, { backgroundColor: 'rgba(52, 211, 153, 0.14)' }]}>
+                            <Text style={styles.spreadBadgeText}>+{spread.percentage.toFixed(2)}%</Text>
+                        </View>
+                    </View>
+
+                    <View style={[styles.barTrack, { backgroundColor: surfaceAlt }]}>
+                        <View style={[
+                            styles.barFill,
+                            { width: `${Math.min(92, Math.max(30, (bcvUsd / binanceUsd) * 100)).toFixed(0)}%`, backgroundColor: accent }
+                        ]} />
+                    </View>
+
+                    <Text style={[styles.spreadFoot, { color: textSub }]}>
+                        Por cada $100 la diferencia es de <Text style={{ color: textMain, fontWeight: '700' }}>{formatNumber(spread.diffBs * 100)} Bs</Text>
+                    </Text>
                 </View>
             )}
 
-            <TouchableOpacity onPress={() => Linking.openURL('https://www.bcv.org.ve')} style={styles.sourceLink}>
-                <Text style={styles.sourceLinkText}>Fuente oficial: bcv.org.ve</Text>
+            {/* Quick Conversion Horizontal Strip */}
+            {quickBaseRate > 0 && (
+                <View style={styles.quickSection}>
+                    <View style={styles.quickHeader}>
+                        <Text style={[styles.sectionTitle, { color: textMain }]}>Equivalencias rápidas</Text>
+                        <View style={[styles.segmentWrap, { backgroundColor: surface }]}>
+                            <TouchableOpacity
+                                onPress={() => setQuickMode('bcv')}
+                                style={[styles.segmentBtn, quickMode === 'bcv' && { backgroundColor: surfaceAlt }]}
+                            >
+                                <Text style={[styles.segmentText, { color: quickMode === 'bcv' ? '#38BDF8' : textSub }]}>BCV</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                onPress={() => setQuickMode('binance')}
+                                style={[styles.segmentBtn, quickMode === 'binance' && { backgroundColor: surfaceAlt }]}
+                            >
+                                <Text style={[styles.segmentText, { color: quickMode === 'binance' ? '#FACC15' : textSub }]}>Binance</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickScroll}>
+                        {[5, 10, 20, 50, 100].map(amt => (
+                            <TouchableOpacity
+                                key={amt}
+                                onPress={() => onSelectConvert(quickMode === 'bcv' ? 'bcv-usd' : 'binance-usd', String(amt))}
+                                style={[styles.quickChipCard, { backgroundColor: surface, borderColor: border }]}
+                            >
+                                <Text style={[styles.quickUsd, { color: quickColor }]}>${amt}</Text>
+                                <Text style={[styles.quickBs, { color: textMain }]}>
+                                    {formatNumber(amt * quickBaseRate)} Bs
+                                </Text>
+                            </TouchableOpacity>
+                        ))}
+                    </ScrollView>
+                </View>
+            )}
+
+            <TouchableOpacity onPress={() => Linking.openURL('https://www.bcv.org.ve')} style={styles.sourceWrap}>
+                <Text style={[styles.sourceText, { color: textSub }]}>Datos oficiales de bcv.org.ve</Text>
             </TouchableOpacity>
         </View>
     );
@@ -289,237 +301,260 @@ const styles = StyleSheet.create({
     container: {
         gap: 14,
     },
-    alertBanner: {
+    alertPillBanner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        borderWidth: 1,
+        borderRadius: 16,
+        paddingHorizontal: 14,
+        paddingVertical: 11,
+    },
+    alertBannerText: {
+        flex: 1,
+        fontSize: 12.5,
+        fontWeight: '600',
+    },
+    heroCard: {
+        borderRadius: 28,
+        borderWidth: 1,
+        padding: 20,
+        gap: 16,
+    },
+    heroTopRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+    },
+    heroBadgeGroup: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 10,
-        backgroundColor: 'rgba(245, 158, 11, 0.16)',
-        borderWidth: 1,
-        borderColor: 'rgba(251, 191, 36, 0.5)',
-        borderRadius: 16,
-        padding: 14,
     },
-    alertBannerTitle: {
-        color: '#FDE68A',
-        fontSize: 13,
-        fontWeight: '800',
-    },
-    alertBannerBody: {
-        color: '#F8FAFC',
-        fontSize: 12,
-        marginTop: 2,
-    },
-    spreadHero: {
-        backgroundColor: 'rgba(16, 185, 129, 0.08)',
-        borderWidth: 1,
-        borderColor: 'rgba(16, 185, 129, 0.3)',
-        borderRadius: 20,
-        padding: 16,
-        gap: 12,
-    },
-    spreadHeader: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-    },
-    spreadIcon: {
+    currencyDot: {
         width: 36,
         height: 36,
-        borderRadius: 12,
-        backgroundColor: 'rgba(16, 185, 129, 0.16)',
+        borderRadius: 18,
         justifyContent: 'center',
         alignItems: 'center',
     },
-    spreadLabel: {
-        color: '#34D399',
-        fontSize: 11,
-        fontWeight: '800',
-        letterSpacing: 1.2,
+    heroLabel: {
+        fontSize: 15,
+        fontWeight: '700',
     },
-    spreadSub: {
-        color: '#94A3B8',
-        fontSize: 12,
+    heroSub: {
+        fontSize: 11.5,
         marginTop: 1,
     },
-    spreadPctBadge: {
-        backgroundColor: 'rgba(16, 185, 129, 0.2)',
-        borderWidth: 1,
-        borderColor: 'rgba(16, 185, 129, 0.45)',
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 999,
-    },
-    spreadPctText: {
-        color: '#34D399',
-        fontSize: 16,
-        fontWeight: '900',
-    },
-    spreadBarTrack: {
-        height: 7,
-        borderRadius: 999,
-        backgroundColor: 'rgba(240, 185, 11, 0.35)',
-        overflow: 'hidden',
-    },
-    spreadBarFill: {
-        height: '100%',
-        borderRadius: 999,
-        backgroundColor: '#00E5FF',
-    },
-    spreadMetricsRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-    },
-    spreadMetricText: {
-        color: '#94A3B8',
-        fontSize: 12,
-    },
-    rateCard: {
-        backgroundColor: '#0C1220',
-        borderWidth: 1,
-        borderRadius: 22,
-        padding: 18,
-        gap: 14,
-    },
-    cardTopRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'flex-start',
-        gap: 8,
-    },
-    titleGroup: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-        flex: 1,
-    },
-    iconBox: {
-        width: 44,
-        height: 44,
-        borderRadius: 14,
-        borderWidth: 1,
+    miniCircleBtn: {
+        width: 34,
+        height: 34,
+        borderRadius: 17,
         justifyContent: 'center',
         alignItems: 'center',
     },
-    cardTitle: {
-        color: '#F8FAFC',
-        fontSize: 16,
-        fontWeight: '800',
-    },
-    tagPill: {
-        paddingHorizontal: 7,
-        paddingVertical: 2,
-        borderRadius: 6,
-    },
-    tagText: {
-        fontSize: 10,
-        fontWeight: '900',
-        letterSpacing: 0.6,
-    },
-    cardSubtitle: {
-        color: '#7C8BA1',
-        fontSize: 12,
-        marginTop: 2,
-    },
-    deltaPill: {
+    deltaChip: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 4,
-        paddingHorizontal: 8,
+        gap: 3,
+        paddingHorizontal: 9,
         paddingVertical: 4,
         borderRadius: 999,
     },
-    shareIconBtn: {
-        width: 32,
-        height: 32,
-        borderRadius: 10,
-        backgroundColor: 'rgba(255,255,255,0.05)',
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.08)',
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    priceRow: {
+    heroMidRow: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
         gap: 10,
     },
-    rateValue: {
-        fontSize: 33,
-        fontWeight: '900',
-        letterSpacing: -1,
-    },
-    rateUnit: {
-        fontSize: 17,
+    heroPrice: {
+        fontSize: 36,
         fontWeight: '800',
+        letterSpacing: -1.2,
     },
-    cardFooter: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        gap: 10,
-        paddingTop: 12,
-        borderTopWidth: 1,
-        borderTopColor: 'rgba(255,255,255,0.06)',
+    heroCurrency: {
+        fontSize: 18,
+        fontWeight: '600',
     },
-    footerInfo: {
-        flex: 1,
-        color: '#7C8BA1',
-        fontSize: 12,
-    },
-    convertBtn: {
+    dateChip: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-        borderRadius: 12,
-        borderWidth: 1,
+        alignSelf: 'flex-start',
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 999,
+        marginTop: 8,
     },
-    convertBtnText: {
+    dateChipText: {
         fontSize: 11,
-        fontWeight: '900',
-        letterSpacing: 0.8,
+        fontWeight: '600',
     },
-    quickTableCard: {
-        backgroundColor: '#0C1220',
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.08)',
-        borderRadius: 20,
-        padding: 16,
+    heroActions: {
+        flexDirection: 'row',
+        gap: 10,
     },
-    quickTableTitle: {
-        color: '#94A3B8',
-        fontSize: 11,
+    primaryPillBtn: {
+        flex: 1.3,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 7,
+        paddingVertical: 13,
+        borderRadius: 16,
+    },
+    primaryPillText: {
+        color: '#090B10',
+        fontSize: 14,
         fontWeight: '800',
-        letterSpacing: 1.2,
-        marginBottom: 10,
     },
-    quickRowHeader: {
-        flexDirection: 'row',
-        paddingBottom: 8,
-        borderBottomWidth: 1,
-        borderBottomColor: 'rgba(255,255,255,0.08)',
-    },
-    quickRow: {
-        flexDirection: 'row',
-        paddingVertical: 10,
-        borderBottomWidth: 1,
-        borderBottomColor: 'rgba(255,255,255,0.04)',
-    },
-    quickCol: {
+    secondaryPillBtn: {
         flex: 1,
-        fontSize: 13,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 13,
+        borderRadius: 16,
     },
-    sourceLink: {
-        paddingVertical: 10,
+    secondaryPillText: {
+        fontSize: 13.5,
+        fontWeight: '700',
+    },
+    bentoRow: {
+        flexDirection: 'row',
+        gap: 12,
+    },
+    bentoTile: {
+        flex: 1,
+        borderRadius: 24,
+        borderWidth: 1,
+        padding: 16,
+        gap: 6,
+    },
+    tileTop: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 4,
+    },
+    tileIcon: {
+        width: 32,
+        height: 32,
+        borderRadius: 12,
+        justifyContent: 'center',
         alignItems: 'center',
     },
-    sourceLinkText: {
-        color: '#64748B',
+    tileTitle: {
+        fontSize: 12.5,
+        fontWeight: '600',
+    },
+    tilePrice: {
+        fontSize: 22,
+        fontWeight: '800',
+        letterSpacing: -0.6,
+    },
+    tileSpark: {
+        marginVertical: 4,
+        alignItems: 'flex-start',
+    },
+    tileMeta: {
+        fontSize: 11,
+        fontWeight: '500',
+    },
+    spreadCard: {
+        borderRadius: 24,
+        borderWidth: 1,
+        padding: 18,
+        gap: 12,
+    },
+    spreadTop: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+    },
+    spreadTitle: {
+        fontSize: 15,
+        fontWeight: '700',
+    },
+    spreadSub: {
         fontSize: 12,
-        textDecorationLine: 'underline',
+        marginTop: 2,
+    },
+    spreadBadge: {
+        paddingHorizontal: 11,
+        paddingVertical: 5,
+        borderRadius: 999,
+    },
+    spreadBadgeText: {
+        color: '#34D399',
+        fontSize: 14,
+        fontWeight: '800',
+    },
+    barTrack: {
+        height: 6,
+        borderRadius: 999,
+        overflow: 'hidden',
+    },
+    barFill: {
+        height: '100%',
+        borderRadius: 999,
+    },
+    spreadFoot: {
+        fontSize: 12,
+    },
+    quickSection: {
+        gap: 10,
+        marginTop: 2,
+    },
+    quickHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingHorizontal: 2,
+    },
+    sectionTitle: {
+        fontSize: 15,
+        fontWeight: '700',
+    },
+    segmentWrap: {
+        flexDirection: 'row',
+        padding: 3,
+        borderRadius: 12,
+    },
+    segmentBtn: {
+        paddingHorizontal: 12,
+        paddingVertical: 5,
+        borderRadius: 9,
+    },
+    segmentText: {
+        fontSize: 12,
+        fontWeight: '700',
+    },
+    quickScroll: {
+        gap: 10,
+        paddingRight: 8,
+    },
+    quickChipCard: {
+        borderRadius: 18,
+        borderWidth: 1,
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+        minWidth: 116,
+        gap: 4,
+    },
+    quickUsd: {
+        fontSize: 13,
+        fontWeight: '800',
+    },
+    quickBs: {
+        fontSize: 15,
+        fontWeight: '700',
+    },
+    sourceWrap: {
+        alignItems: 'center',
+        paddingVertical: 8,
+    },
+    sourceText: {
+        fontSize: 11.5,
     },
 });
 

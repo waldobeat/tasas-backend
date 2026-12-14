@@ -1,65 +1,77 @@
 import { Dimensions } from 'react-native';
 
-// --- PALETTES (NEON AURORA / GLASSMERPHISM) ---
-// Both palettes are now dark to maintain the neon aesthetic, with slight variations
+// Modern 2026 Fintech Palettes (Revolut / Wise / Apple Stocks inspired)
 export const LIGHT_PALETTE = {
-    bg: '#0F121C', // Deep Void
-    cardCtx: 'rgba(255, 255, 255, 0.03)', // Glass
-    secondary: '#8B9BB4', // Starlight text
-    textDark: '#FFFFFF', // Pure White text
-    border: 'rgba(255, 255, 255, 0.1)', // Light glass border
-    inputBg: 'rgba(0,0,0,0.3)', // Dark input
-    shadow: '#06080D' // Deep shadow
+    isDark: false,
+    bg: '#F4F6FA',
+    surface: '#FFFFFF',
+    surfaceAlt: '#EEF2F7',
+    cardCtx: '#FFFFFF',
+    secondary: '#64748B',
+    muted: '#94A3B8',
+    textDark: '#0F172A',
+    border: 'rgba(15, 23, 42, 0.07)',
+    inputBg: '#F1F5F9',
+    shadow: 'rgba(15, 23, 42, 0.08)',
+    navBg: 'rgba(255, 255, 255, 0.94)',
 };
 
 export const DARK_PALETTE = {
-    bg: '#05070B', // Ultimate Black/Void
-    cardCtx: 'rgba(255, 255, 255, 0.02)', // Darker glass
-    secondary: '#73829C', // Dimmed starlight
-    textDark: '#F8FAFC', // Off white
-    border: 'rgba(255, 255, 255, 0.05)', // Faint glass border
-    inputBg: 'rgba(0,0,0,0.5)',
-    shadow: '#000000'
+    isDark: true,
+    bg: '#090B10',
+    surface: '#131722',
+    surfaceAlt: '#1B2030',
+    cardCtx: '#131722',
+    secondary: '#8E99AD',
+    muted: '#5D687D',
+    textDark: '#F8FAFC',
+    border: 'rgba(255, 255, 255, 0.07)',
+    inputBg: '#0E1119',
+    shadow: '#000000',
+    navBg: 'rgba(19, 23, 34, 0.94)',
 };
 
 export const STATIC_COLORS = {
-    success: '#00FF9D', // Neon Mint
-    successBtn: 'rgba(0, 255, 157, 0.2)', // Mint glass
-    whatsapp: '#00FF9D',
-};
-
-// COMPATIBILITY: Default COLORS for StyleSheet
-export const COLORS = {
-    ...DARK_PALETTE,
-    ...STATIC_COLORS,
-    primary: '#00E5FF', // Neon Cyan
-    primarySoft: 'rgba(0, 229, 255, 0.1)',
+    success: '#22C55E',
+    successSoft: 'rgba(34, 197, 94, 0.14)',
+    danger: '#EF4444',
+    dangerSoft: 'rgba(239, 68, 68, 0.14)',
+    warning: '#F59E0B',
+    warningSoft: 'rgba(245, 158, 11, 0.14)',
+    usd: '#38BDF8',
+    eur: '#FB923C',
+    binance: '#FACC15',
+    whatsapp: '#22C55E',
 };
 
 export const THEMES = {
-    DEFAULT: { key: 'DEFAULT', primary: '#00E5FF', primarySoft: 'rgba(0, 229, 255, 0.15)', label: 'Neon Cyan', secondary: '#0099AA' },
-    MAGENTA: { key: 'MAGENTA', primary: '#FF0055', primarySoft: 'rgba(255, 0, 85, 0.15)', label: 'Cyber Pink', secondary: '#AA0033' },
-    ACID: { key: 'ACID', primary: '#CCFF00', primarySoft: 'rgba(204, 255, 0, 0.15)', label: 'Toxic Yellow', secondary: '#88AA00' },
-    VIOLET: { key: 'VIOLET', primary: '#9D00FF', primarySoft: 'rgba(157, 0, 255, 0.15)', label: 'Deep Void', secondary: '#5500AA' },
-    FLAME: { key: 'FLAME', primary: '#FF3300', primarySoft: 'rgba(255, 51, 0, 0.15)', label: 'Orange Flare', secondary: '#AA2200' },
+    DEFAULT: { key: 'DEFAULT', primary: '#38BDF8', primarySoft: 'rgba(56, 189, 248, 0.14)', label: 'Sky Blue', secondary: '#818CF8' },
+    EMERALD: { key: 'EMERALD', primary: '#34D399', primarySoft: 'rgba(52, 211, 153, 0.14)', label: 'Mint Fresh', secondary: '#10B981' },
+    VIOLET: { key: 'VIOLET', primary: '#A78BFA', primarySoft: 'rgba(167, 139, 250, 0.14)', label: 'Iris', secondary: '#8B5CF6' },
+    ROSE: { key: 'ROSE', primary: '#FB7185', primarySoft: 'rgba(251, 113, 133, 0.14)', label: 'Coral', secondary: '#F43F5E' },
+    AMBER: { key: 'AMBER', primary: '#FBBF24', primarySoft: 'rgba(251, 191, 36, 0.14)', label: 'Warm Gold', secondary: '#F59E0B' },
 };
 
-// RESPONSIVE DESIGN UTILITIES
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+export const COLORS = {
+    ...DARK_PALETTE,
+    ...STATIC_COLORS,
+    primary: '#38BDF8',
+    primarySoft: 'rgba(56, 189, 248, 0.14)',
+};
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const isSmallScreen = SCREEN_WIDTH < 360;
 const isMediumScreen = SCREEN_WIDTH >= 360 && SCREEN_WIDTH < 400;
-const isLargeScreen = SCREEN_WIDTH >= 400;
 
-// Responsive scaling functions
 export const scale = (size) => {
-    if (isSmallScreen) return size * 0.85;
-    if (isMediumScreen) return size * 0.92;
+    if (isSmallScreen) return size * 0.88;
+    if (isMediumScreen) return size * 0.94;
     return size;
 };
 
 export const verticalScale = (size) => {
-    if (isSmallScreen) return size * 0.8;
-    if (isMediumScreen) return size * 0.9;
+    if (isSmallScreen) return size * 0.85;
+    if (isMediumScreen) return size * 0.92;
     return size;
 };
 

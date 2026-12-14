@@ -7,23 +7,23 @@ import * as Updates from 'expo-updates';
 import { formatNumber } from '../utils/helpers';
 
 const ALERT_CHANNELS = [
-    { key: 'alert_bcv', title: 'Dólar BCV cambió', sub: 'Aviso inmediato cuando el BCV publique tasa USD', icon: 'logo-usd', color: '#00E5FF' },
-    { key: 'alert_eur', title: 'Euro BCV cambió', sub: 'Aviso inmediato cuando cambie el Euro oficial', icon: 'logo-euro', color: '#FB923C' },
-    { key: 'alert_binance', title: 'Binance P2P cambió', sub: 'Alerta inteligente ante movimientos del mercado USDT', icon: 'swap-vertical', color: '#F0B90B' },
-    { key: 'alert_updates', title: 'Nueva actualización de la app', sub: 'Aviso push cuando haya mejoras o funciones nuevas', icon: 'rocket-outline', color: '#10B981' },
+    { key: 'alert_bcv', title: 'Dólar BCV cambió', sub: 'Cuando el BCV publique nueva tasa USD', icon: 'logo-usd', color: '#38BDF8' },
+    { key: 'alert_eur', title: 'Euro BCV cambió', sub: 'Cuando cambie el Euro oficial', icon: 'logo-euro', color: '#FB923C' },
+    { key: 'alert_binance', title: 'Binance P2P cambió', sub: 'Movimientos relevantes del mercado USDT', icon: 'flash', color: '#FACC15' },
+    { key: 'alert_updates', title: 'Nueva actualización', sub: 'Cuando haya mejoras listas en la app', icon: 'sparkles', color: '#34D399' },
 ];
 
 const CURRENCIES = [
-    { key: 'binance', label: 'Binance', color: '#F0B90B' },
-    { key: 'bcv_usd', label: 'BCV USD', color: '#00E5FF' },
+    { key: 'binance', label: 'Binance', color: '#FACC15' },
+    { key: 'bcv_usd', label: 'BCV USD', color: '#38BDF8' },
     { key: 'bcv_eur', label: 'BCV EUR', color: '#FB923C' },
 ];
 
 const getAlertStyle = (type) => {
     if (type === 'bcv_eur') return { icon: 'logo-euro', color: '#FB923C' };
-    if (type === 'binance_p2p') return { icon: 'swap-vertical', color: '#F0B90B' };
-    if (type === 'app_update') return { icon: 'rocket', color: '#10B981' };
-    return { icon: 'logo-usd', color: '#00E5FF' };
+    if (type === 'binance_p2p') return { icon: 'flash', color: '#FACC15' };
+    if (type === 'app_update') return { icon: 'sparkles', color: '#34D399' };
+    return { icon: 'logo-usd', color: '#38BDF8' };
 };
 
 const AlertsTab = ({
@@ -35,10 +35,19 @@ const AlertsTab = ({
     alerts = [],
     onRefreshAlerts,
     onCheckUpdates,
+    activeColors,
+    theme,
 }) => {
     const [hasPermission, setHasPermission] = useState(true);
     const [targetInput, setTargetInput] = useState(priceTarget?.target ? String(priceTarget.target) : '');
     const [checkingOta, setCheckingOta] = useState(false);
+
+    const surface = activeColors?.surface || '#131722';
+    const surfaceAlt = activeColors?.surfaceAlt || '#1B2030';
+    const border = activeColors?.border || 'rgba(255,255,255,0.07)';
+    const textMain = activeColors?.textDark || '#F8FAFC';
+    const textSub = activeColors?.secondary || '#8E99AD';
+    const accent = theme?.primary || '#38BDF8';
 
     useEffect(() => {
         (async () => {
@@ -55,13 +64,13 @@ const AlertsTab = ({
             if (granted) {
                 OneSignal.User.pushSubscription.optIn();
                 setHasPermission(true);
-                Alert.alert('¡Listo!', 'Notificaciones push activadas para BCV, Euro, Binance y actualizaciones.');
+                Alert.alert('Notificaciones activadas', 'Recibirás alertas cuando cambien las tasas o haya actualizaciones.');
             } else {
                 setHasPermission(false);
-                Alert.alert('Permiso denegado', 'Activa las notificaciones para La Tasa en Ajustes del teléfono.');
+                Alert.alert('Permiso requerido', 'Activa las notificaciones para La Tasa en los ajustes del teléfono.');
             }
         } catch {
-            Alert.alert('Modo local', 'Las notificaciones push nativas requieren el APK instalado.');
+            Alert.alert('Modo local', 'Las notificaciones nativas funcionan en el APK instalado.');
         }
     };
 
@@ -76,7 +85,7 @@ const AlertsTab = ({
             target: String(num),
             active: true,
         });
-        Alert.alert('Alerta guardada', `Te avisaremos dentro de la app al alcanzar ${formatNumber(num)} Bs.`);
+        Alert.alert('Meta guardada', `Te avisaremos dentro de la app al alcanzar ${formatNumber(num)} Bs.`);
     };
 
     const handleCheckOta = async () => {
@@ -87,9 +96,9 @@ const AlertsTab = ({
             if (res?.status === 'up_to_date') {
                 Alert.alert('Al día', 'Ya tienes la última versión instalada.');
             } else if (res?.status === 'dev') {
-                Alert.alert('Modo desarrollo', 'Las actualizaciones OTA aplican en el APK compilado.');
+                Alert.alert('Modo desarrollo', 'Las actualizaciones OTA aplican en el APK instalado.');
             } else if (res?.status === 'error') {
-                Alert.alert('Sin conexión', 'No se pudo comprobar si hay actualizaciones ahora.');
+                Alert.alert('Sin conexión', 'No se pudo comprobar si hay actualizaciones.');
             }
         } finally {
             setCheckingOta(false);
@@ -101,121 +110,112 @@ const AlertsTab = ({
 
     return (
         <View style={styles.container}>
-            {/* Push Permission Banner */}
-            <View style={[
-                styles.statusCard,
-                { borderColor: hasPermission ? 'rgba(16, 185, 129, 0.4)' : 'rgba(245, 158, 11, 0.5)' }
-            ]}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
-                    <View style={[
-                        styles.statusIcon,
-                        { backgroundColor: hasPermission ? 'rgba(16, 185, 129, 0.16)' : 'rgba(245, 158, 11, 0.16)' }
-                    ]}>
-                        <Ionicons
-                            name={hasPermission ? 'notifications' : 'notifications-off'}
-                            size={22}
-                            color={hasPermission ? '#10B981' : '#F59E0B'}
-                        />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                        <Text style={styles.statusTitle}>
-                            {hasPermission ? 'Notificaciones Push Activas' : 'Notificaciones Desactivadas'}
-                        </Text>
-                        <Text style={styles.statusSub}>
-                            {hasPermission
-                                ? 'Recibirás alertas cuando cambie BCV, Euro, Binance o haya actualización.'
-                                : 'Actívalas para enterarte al instante de cada cambio.'}
-                        </Text>
-                    </View>
+            {/* Push Permission Card */}
+            <View style={[styles.card, { backgroundColor: surface, borderColor: border, flexDirection: 'row', alignItems: 'center' }]}>
+                <View style={[
+                    styles.statusIcon,
+                    { backgroundColor: hasPermission ? 'rgba(34, 197, 94, 0.14)' : 'rgba(245, 158, 11, 0.14)' }
+                ]}>
+                    <Ionicons
+                        name={hasPermission ? 'notifications' : 'notifications-off'}
+                        size={20}
+                        color={hasPermission ? '#22C55E' : '#F59E0B'}
+                    />
+                </View>
+                <View style={{ flex: 1 }}>
+                    <Text style={[styles.cardTitle, { color: textMain }]}>
+                        {hasPermission ? 'Notificaciones activas' : 'Notificaciones pausadas'}
+                    </Text>
+                    <Text style={[styles.cardSub, { color: textSub }]}>
+                        {hasPermission
+                            ? 'Alertas push listas para BCV, Euro, Binance y app.'
+                            : 'Activa el permiso para recibir alertas en tiempo real.'}
+                    </Text>
                 </View>
 
                 {!hasPermission && (
-                    <TouchableOpacity onPress={handleEnableNotifications} style={styles.enableBtn}>
-                        <Text style={styles.enableBtnText}>Activar</Text>
+                    <TouchableOpacity onPress={handleEnableNotifications} style={[styles.pillBtn, { backgroundColor: accent }]}>
+                        <Text style={styles.pillBtnText}>Activar</Text>
                     </TouchableOpacity>
                 )}
             </View>
 
-            {/* Granular Alert Channel Switches */}
-            <View style={styles.card}>
-                <Text style={styles.sectionLabel}>TIPOS DE ALERTA PUSH</Text>
+            {/* Granular Preferences */}
+            <View style={[styles.card, { backgroundColor: surface, borderColor: border }]}>
+                <Text style={[styles.sectionTitle, { color: textMain }]}>Alertas automáticas</Text>
                 {ALERT_CHANNELS.map((ch, idx) => (
                     <View
                         key={ch.key}
                         style={[
                             styles.switchRow,
+                            { borderBottomColor: border },
                             idx === ALERT_CHANNELS.length - 1 && { borderBottomWidth: 0, paddingBottom: 0 }
                         ]}
                     >
-                        <View style={[styles.chIcon, { backgroundColor: ch.color + '18' }]}>
-                            <Ionicons name={ch.icon} size={18} color={ch.color} />
+                        <View style={[styles.chIcon, { backgroundColor: ch.color + '1A' }]}>
+                            <Ionicons name={ch.icon} size={17} color={ch.color} />
                         </View>
                         <View style={{ flex: 1 }}>
-                            <Text style={styles.chTitle}>{ch.title}</Text>
-                            <Text style={styles.chSub}>{ch.sub}</Text>
+                            <Text style={[styles.chTitle, { color: textMain }]}>{ch.title}</Text>
+                            <Text style={[styles.chSub, { color: textSub }]}>{ch.sub}</Text>
                         </View>
                         <Switch
                             value={Boolean(prefs?.[ch.key])}
                             onValueChange={() => onTogglePref(ch.key)}
-                            trackColor={{ false: '#334155', true: ch.color }}
+                            trackColor={{ false: surfaceAlt, true: ch.color }}
                             thumbColor="#FFFFFF"
                         />
                     </View>
                 ))}
             </View>
 
-            {/* Custom Price Target Watchlist */}
-            <View style={styles.card}>
+            {/* Price Target Watchlist */}
+            <View style={[styles.card, { backgroundColor: surface, borderColor: border }]}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text style={styles.sectionLabel}>ALERTA DE PRECIO OBJETIVO</Text>
+                    <Text style={[styles.sectionTitle, { color: textMain }]}>Meta de precio</Text>
                     {priceTarget?.active && (
                         <TouchableOpacity onPress={() => {
                             onSavePriceTarget({ ...priceTarget, active: false });
                             setTargetInput('');
                         }}>
-                            <Text style={{ color: '#F87171', fontSize: 12, fontWeight: '700' }}>Quitar</Text>
+                            <Text style={{ color: '#EF4444', fontSize: 12.5, fontWeight: '600' }}>Quitar</Text>
                         </TouchableOpacity>
                     )}
                 </View>
 
                 {triggeredTarget && (
                     <View style={styles.triggeredBox}>
-                        <Ionicons name="checkmark-circle" size={18} color="#10B981" />
+                        <Ionicons name="checkmark-circle" size={17} color="#22C55E" />
                         <Text style={styles.triggeredText}>
-                            ¡Meta alcanzada! {triggeredTarget.label} está en {formatNumber(triggeredTarget.currentRate)} Bs.
+                            Meta alcanzada: {triggeredTarget.label} en {formatNumber(triggeredTarget.currentRate)} Bs.
                         </Text>
                     </View>
                 )}
 
-                <View style={styles.pillsRow}>
+                <View style={[styles.segmented, { backgroundColor: surfaceAlt }]}>
                     {CURRENCIES.map(c => {
                         const active = priceTarget?.currency === c.key;
                         return (
                             <TouchableOpacity
                                 key={c.key}
                                 onPress={() => onSavePriceTarget({ ...priceTarget, currency: c.key })}
-                                style={[
-                                    styles.miniPill,
-                                    active && { backgroundColor: c.color + '20', borderColor: c.color }
-                                ]}
+                                style={[styles.segItem, active && { backgroundColor: surface }]}
                             >
-                                <Text style={[styles.miniPillText, { color: active ? c.color : '#94A3B8' }]}>
-                                    {c.label}
-                                </Text>
+                                <Text style={[styles.segText, { color: active ? c.color : textSub }]}>{c.label}</Text>
                             </TouchableOpacity>
                         );
                     })}
                 </View>
 
-                <View style={styles.targetInputRow}>
+                <View style={styles.targetRow}>
                     <TouchableOpacity
                         onPress={() => onSavePriceTarget({
                             ...priceTarget,
                             operator: priceTarget?.operator === 'above' ? 'below' : 'above'
                         })}
-                        style={styles.opBtn}
+                        style={[styles.opBtn, { backgroundColor: surfaceAlt }]}
                     >
-                        <Text style={styles.opBtnText}>
+                        <Text style={[styles.opText, { color: textMain }]}>
                             {priceTarget?.operator === 'below' ? '≤ Baja de' : '≥ Sube de'}
                         </Text>
                     </TouchableOpacity>
@@ -224,39 +224,43 @@ const AlertsTab = ({
                         value={targetInput}
                         onChangeText={setTargetInput}
                         placeholder="Ej: 1100"
-                        placeholderTextColor="#64748B"
+                        placeholderTextColor={textSub}
                         keyboardType="decimal-pad"
-                        style={styles.targetInput}
+                        style={[styles.targetInput, { backgroundColor: surfaceAlt, color: textMain }]}
                     />
 
-                    <TouchableOpacity onPress={handleSaveTarget} style={styles.saveTargetBtn}>
-                        <Text style={styles.saveTargetText}>Fijar</Text>
+                    <TouchableOpacity onPress={handleSaveTarget} style={[styles.saveBtn, { backgroundColor: accent }]}>
+                        <Text style={styles.saveBtnText}>Guardar</Text>
                     </TouchableOpacity>
                 </View>
             </View>
 
-            {/* OTA Update Check Card */}
-            <TouchableOpacity onPress={handleCheckOta} disabled={checkingOta} style={styles.otaCard}>
-                <View style={styles.otaIcon}>
-                    <Ionicons name="cloud-download-outline" size={22} color="#00E5FF" />
+            {/* OTA Update Tile */}
+            <TouchableOpacity
+                onPress={handleCheckOta}
+                disabled={checkingOta}
+                style={[styles.card, { backgroundColor: surface, borderColor: border, flexDirection: 'row', alignItems: 'center' }]}
+            >
+                <View style={[styles.statusIcon, { backgroundColor: accent + '1A' }]}>
+                    <Ionicons name="cloud-download-outline" size={20} color={accent} />
                 </View>
                 <View style={{ flex: 1 }}>
-                    <Text style={styles.otaTitle}>
-                        {checkingOta ? 'Buscando actualización...' : 'Buscar nueva actualización OTA'}
+                    <Text style={[styles.cardTitle, { color: textMain }]}>
+                        {checkingOta ? 'Buscando actualización...' : 'Buscar actualización'}
                     </Text>
-                    <Text style={styles.otaSub}>
+                    <Text style={[styles.cardSub, { color: textSub }]}>
                         Versión {appVersion} · Canal {updateChannel}
                     </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={20} color="#64748B" />
+                <Ionicons name="chevron-forward" size={18} color={textSub} />
             </TouchableOpacity>
 
-            {/* Server Alerts Timeline Feed */}
-            <View style={styles.card}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                    <Text style={styles.sectionLabel}>ÚLTIMOS AVISOS DEL MERCADO</Text>
-                    <TouchableOpacity onPress={onRefreshAlerts}>
-                        <Ionicons name="refresh" size={16} color="#00E5FF" />
+            {/* Activity Feed */}
+            <View style={[styles.card, { backgroundColor: surface, borderColor: border }]}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={[styles.sectionTitle, { color: textMain }]}>Actividad reciente</Text>
+                    <TouchableOpacity onPress={onRefreshAlerts} style={[styles.miniRefresh, { backgroundColor: surfaceAlt }]}>
+                        <Ionicons name="refresh" size={15} color={textMain} />
                     </TouchableOpacity>
                 </View>
 
@@ -272,22 +276,23 @@ const AlertsTab = ({
                             key={item.id || idx}
                             style={[
                                 styles.feedItem,
+                                { borderBottomColor: border },
                                 idx === Math.min(alerts.length, 10) - 1 && { borderBottomWidth: 0, paddingBottom: 0 }
                             ]}
                         >
                             <View style={[styles.feedIcon, { backgroundColor: meta.color + '1A' }]}>
-                                <Ionicons name={meta.icon} size={16} color={meta.color} />
+                                <Ionicons name={meta.icon} size={15} color={meta.color} />
                             </View>
                             <View style={{ flex: 1 }}>
-                                <Text style={styles.feedTitle}>{item.title}</Text>
-                                <Text style={styles.feedBody}>{item.body}</Text>
-                                {timeStr ? <Text style={styles.feedTime}>{timeStr}</Text> : null}
+                                <Text style={[styles.feedTitle, { color: textMain }]}>{item.title}</Text>
+                                <Text style={[styles.feedBody, { color: textSub }]}>{item.body}</Text>
+                                {timeStr ? <Text style={[styles.feedTime, { color: textSub }]}>{timeStr}</Text> : null}
                             </View>
                         </View>
                     );
                 }) : (
-                    <Text style={{ color: '#64748B', fontSize: 12, paddingVertical: 10 }}>
-                        Los cambios de Dólar BCV, Euro BCV, Binance P2P y nuevas actualizaciones aparecerán aquí automáticamente.
+                    <Text style={{ color: textSub, fontSize: 12.5, lineHeight: 18 }}>
+                        Aquí aparecerá el historial en vivo de cambios en Dólar BCV, Euro, Binance P2P y nuevas versiones.
                     </Text>
                 )}
             </View>
@@ -299,57 +304,41 @@ const styles = StyleSheet.create({
     container: {
         gap: 14,
     },
-    statusCard: {
-        backgroundColor: '#0C1220',
+    card: {
         borderWidth: 1,
-        borderRadius: 20,
-        padding: 16,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
+        borderRadius: 24,
+        padding: 18,
+        gap: 14,
     },
     statusIcon: {
-        width: 44,
-        height: 44,
+        width: 42,
+        height: 42,
         borderRadius: 14,
         justifyContent: 'center',
         alignItems: 'center',
     },
-    statusTitle: {
-        color: '#F8FAFC',
+    cardTitle: {
         fontSize: 15,
-        fontWeight: '800',
+        fontWeight: '700',
     },
-    statusSub: {
-        color: '#94A3B8',
+    cardSub: {
         fontSize: 12,
         marginTop: 2,
         lineHeight: 16,
     },
-    enableBtn: {
-        backgroundColor: '#F59E0B',
+    pillBtn: {
         paddingHorizontal: 14,
         paddingVertical: 9,
         borderRadius: 12,
     },
-    enableBtnText: {
-        color: '#05070B',
-        fontWeight: '900',
-        fontSize: 12,
-    },
-    card: {
-        backgroundColor: '#0C1220',
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.08)',
-        borderRadius: 20,
-        padding: 16,
-        gap: 12,
-    },
-    sectionLabel: {
-        color: '#94A3B8',
-        fontSize: 11,
+    pillBtnText: {
+        color: '#090B10',
+        fontSize: 12.5,
         fontWeight: '800',
-        letterSpacing: 1.1,
+    },
+    sectionTitle: {
+        fontSize: 15,
+        fontWeight: '700',
     },
     switchRow: {
         flexDirection: 'row',
@@ -357,130 +346,96 @@ const styles = StyleSheet.create({
         gap: 12,
         paddingBottom: 12,
         borderBottomWidth: 1,
-        borderBottomColor: 'rgba(255,255,255,0.05)',
     },
     chIcon: {
-        width: 36,
-        height: 36,
+        width: 34,
+        height: 34,
         borderRadius: 11,
         justifyContent: 'center',
         alignItems: 'center',
     },
     chTitle: {
-        color: '#F8FAFC',
         fontSize: 14,
-        fontWeight: '700',
+        fontWeight: '600',
     },
     chSub: {
-        color: '#7C8BA1',
-        fontSize: 11,
+        fontSize: 11.5,
         marginTop: 1,
     },
-    pillsRow: {
+    segmented: {
         flexDirection: 'row',
-        gap: 8,
+        padding: 4,
+        borderRadius: 14,
+        gap: 4,
     },
-    miniPill: {
+    segItem: {
         flex: 1,
         paddingVertical: 8,
         borderRadius: 10,
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.08)',
         alignItems: 'center',
     },
-    miniPillText: {
+    segText: {
         fontSize: 12,
-        fontWeight: '800',
+        fontWeight: '700',
     },
-    targetInputRow: {
+    targetRow: {
         flexDirection: 'row',
         gap: 8,
         alignItems: 'center',
     },
     opBtn: {
-        backgroundColor: 'rgba(255,255,255,0.06)',
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.1)',
         paddingHorizontal: 12,
         paddingVertical: 12,
-        borderRadius: 12,
+        borderRadius: 14,
     },
-    opBtnText: {
-        color: '#E2E8F0',
-        fontSize: 12,
-        fontWeight: '800',
+    opText: {
+        fontSize: 12.5,
+        fontWeight: '700',
     },
     targetInput: {
         flex: 1,
-        backgroundColor: '#05070B',
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.1)',
-        borderRadius: 12,
-        paddingHorizontal: 12,
-        paddingVertical: 10,
-        color: '#F8FAFC',
+        borderRadius: 14,
+        paddingHorizontal: 14,
+        paddingVertical: 11,
         fontSize: 15,
-        fontWeight: '800',
+        fontWeight: '700',
     },
-    saveTargetBtn: {
-        backgroundColor: '#00E5FF',
+    saveBtn: {
         paddingHorizontal: 16,
         paddingVertical: 12,
-        borderRadius: 12,
+        borderRadius: 14,
     },
-    saveTargetText: {
-        color: '#05070B',
+    saveBtnText: {
+        color: '#090B10',
         fontSize: 13,
-        fontWeight: '900',
+        fontWeight: '800',
     },
     triggeredBox: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 8,
-        backgroundColor: 'rgba(16, 185, 129, 0.14)',
+        backgroundColor: 'rgba(34, 197, 94, 0.14)',
         borderRadius: 12,
         padding: 10,
     },
     triggeredText: {
-        color: '#34D399',
-        fontSize: 12,
-        fontWeight: '700',
+        color: '#4ADE80',
+        fontSize: 12.5,
+        fontWeight: '600',
         flex: 1,
     },
-    otaCard: {
-        backgroundColor: '#0C1220',
-        borderWidth: 1,
-        borderColor: 'rgba(0, 229, 255, 0.3)',
-        borderRadius: 18,
-        padding: 15,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-    },
-    otaIcon: {
-        width: 40,
-        height: 40,
-        borderRadius: 12,
-        backgroundColor: 'rgba(0, 229, 255, 0.14)',
+    miniRefresh: {
+        width: 30,
+        height: 30,
+        borderRadius: 15,
         justifyContent: 'center',
         alignItems: 'center',
-    },
-    otaTitle: {
-        color: '#F8FAFC',
-        fontSize: 14,
-        fontWeight: '800',
-    },
-    otaSub: {
-        color: '#7C8BA1',
-        fontSize: 11,
-        marginTop: 2,
     },
     feedItem: {
         flexDirection: 'row',
         gap: 10,
         paddingBottom: 12,
         borderBottomWidth: 1,
-        borderBottomColor: 'rgba(255,255,255,0.05)',
     },
     feedIcon: {
         width: 32,
@@ -491,19 +446,16 @@ const styles = StyleSheet.create({
         marginTop: 2,
     },
     feedTitle: {
-        color: '#F8FAFC',
-        fontSize: 13,
-        fontWeight: '800',
+        fontSize: 13.5,
+        fontWeight: '700',
     },
     feedBody: {
-        color: '#94A3B8',
         fontSize: 12,
         marginTop: 2,
         lineHeight: 17,
     },
     feedTime: {
-        color: '#64748B',
-        fontSize: 10,
+        fontSize: 10.5,
         marginTop: 4,
     },
 });

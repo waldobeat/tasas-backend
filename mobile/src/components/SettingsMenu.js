@@ -79,33 +79,36 @@ const SettingsMenu = ({
         }
     };
     return (
-        <Modal visible={visible} animationType="slide" transparent>
+        <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
             <TouchableOpacity
-                style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.6)', justifyContent: 'center', padding: 24 }}
+                style={{ flex: 1, backgroundColor: 'rgba(9, 11, 16, 0.65)', justifyContent: 'flex-end' }}
                 activeOpacity={1}
                 onPress={onClose}
             >
-                <View style={{
-                    backgroundColor: activeColors.cardCtx,
-                    width: '100%',
-                    height: 'auto',
-                    maxHeight: '80%',
-                    position: 'absolute',
-                    bottom: 0,
-                    borderTopLeftRadius: scale(30),
-                    borderTopRightRadius: scale(30),
-                    paddingTop: scale(20),
-                    paddingHorizontal: 25,
-                    paddingBottom: 40
-                }}>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: scale(20) }}>
-                        <Text style={{ fontSize: moderateScale(20), fontWeight: '900', color: activeColors.textDark }}>Ajustes</Text>
-                        <TouchableOpacity onPress={onClose}>
-                            <Ionicons name="close" size={scale(24)} color={activeColors.secondary} />
+                <TouchableOpacity
+                    activeOpacity={1}
+                    style={{
+                        backgroundColor: activeColors.surface || activeColors.cardCtx,
+                        width: '100%',
+                        maxHeight: '82%',
+                        borderTopLeftRadius: 28,
+                        borderTopRightRadius: 28,
+                        paddingTop: 12,
+                        paddingHorizontal: 20,
+                        paddingBottom: 34,
+                        borderTopWidth: 1,
+                        borderColor: activeColors.border,
+                    }}
+                >
+                    <View style={{ width: 38, height: 4, borderRadius: 2, backgroundColor: activeColors.border, alignSelf: 'center', marginBottom: 14 }} />
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                        <Text style={{ fontSize: moderateScale(20), fontWeight: '800', color: activeColors.textDark }}>Ajustes</Text>
+                        <TouchableOpacity onPress={onClose} style={{ padding: 6, borderRadius: 16, backgroundColor: activeColors.surfaceAlt || 'rgba(255,255,255,0.06)' }}>
+                            <Ionicons name="close" size={20} color={activeColors.secondary} />
                         </TouchableOpacity>
                     </View>
                     <ScrollView showsVerticalScrollIndicator={false}>
-                        <View style={{ backgroundColor: activeColors.bg, borderRadius: 16, overflow: 'hidden' }}>
+                        <View style={{ backgroundColor: activeColors.surfaceAlt || activeColors.bg, borderRadius: 20, overflow: 'hidden' }}>
                             <View style={{ flexDirection: 'row', alignItems: 'center', padding: scale(12), borderBottomWidth: 1, borderBottomColor: activeColors.border }}>
                                 <Ionicons name="moon" size={18} color={activeColors.textDark} style={{ marginRight: 12 }} />
                                 <Text style={{ flex: 1, color: activeColors.textDark }}>Modo Oscuro</Text>
@@ -185,7 +188,7 @@ const SettingsMenu = ({
                             </TouchableOpacity>
                         </View>
                     </ScrollView>
-                </View>
+                </TouchableOpacity>
             </TouchableOpacity>
         </Modal>
     );
