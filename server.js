@@ -41,6 +41,21 @@ app.use(express.json());
 
 // Mount Routes (Tasas)
 app.get('/api/version', (req, res) => res.json({ version: '1.3', timestamp: new Date().toISOString() }));
+app.get('/api/app-version', (req, res) => {
+    const latestBuild = parseInt(process.env.APP_LATEST_BUILD || '4', 10) || 4;
+    const minBuild = parseInt(process.env.APP_MIN_BUILD || '4', 10) || 4;
+    const forceUpdate = String(process.env.APP_FORCE_UPDATE || 'false').toLowerCase() === 'true';
+    res.json({
+        latestVersion: process.env.APP_LATEST_VERSION || '1.0.0',
+        latestBuild,
+        minBuild,
+        forceUpdate,
+        title: process.env.APP_UPDATE_TITLE || '¡Actualización necesaria!',
+        notes: process.env.APP_UPDATE_NOTES || 'Instala la nueva versión oficial de La Tasa con nuevo icono, notificaciones mejoradas con logo, modo navideño y mayor velocidad.',
+        downloadUrl: process.env.APP_DOWNLOAD_URL || 'https://tasas-backend.onrender.com/api/download',
+        uptodownUrl: 'https://tasas-backend.onrender.com/api/download-uptodown'
+    });
+});
 app.get('/api/health', (req, res) => res.json({
     status: 'ok',
     uptimeSeconds: Math.floor(process.uptime()),

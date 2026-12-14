@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { StyleSheet, Text, View, ScrollView, Animated, TouchableOpacity, RefreshControl, ActivityIndicator } from 'react-native';
+import { StyleSheet, Text, View, ScrollView, Animated, TouchableOpacity, RefreshControl, ActivityIndicator, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import axios from 'axios';
 import * as Updates from 'expo-updates';
 import * as SplashScreen from 'expo-splash-screen';
 import Constants from 'expo-constants';
@@ -22,6 +23,7 @@ import ChristmasSplash from './src/components/ChristmasSplash';
 import ChristmasSnow from './src/components/ChristmasSnow';
 import ChristmasModeModal from './src/components/ChristmasModeModal';
 import FinanceComingSoonModal from './src/components/FinanceComingSoonModal';
+import NativeUpdateModal from './src/components/NativeUpdateModal';
 import UpdateModal from './src/components/UpdateModal';
 import { THEMES, LIGHT_PALETTE, DARK_PALETTE, CHRISTMAS_PALETTES } from './src/styles/theme';
 import { useRates } from './src/hooks/useRates';
@@ -72,6 +74,8 @@ export default function App() {
   const [showGuide, setShowGuide] = useState(false);
   const [showChristmasPrompt, setShowChristmasPrompt] = useState(false);
   const [showFinancePromo, setShowFinancePromo] = useState(false);
+  const [nativeUpdateInfo, setNativeUpdateInfo] = useState(null);
+  const [showNativeUpdate, setShowNativeUpdate] = useState(false);
   const [isAppReady, setIsAppReady] = useState(false);
 
   const [showUpdateModal, setShowUpdateModal] = useState(false);
@@ -139,6 +143,24 @@ export default function App() {
       if (savedDarkMode !== null) setDarkMode(savedDarkMode === 'true');
 
       checkAndFetchOTA(false);
+
+      // Comprobar si existe una nueva version nativa del APK (ej. versionCode 5)
+      if (Platform.OS === 'android' && !__DEV__) {
+        try {
+          const installedBuild = parseInt(String(Constants.nativeBuildVersion || '0'), 10) || 0;
+          const res = await axios.get('https://tasas-backend.onrender.com/api/app-version', { timeout: 8000 });
+          const info = res.data;
+          if (info && installedBuild > 0 && Number(info.latestBuild) > installedBuild) {
+            setNativeUpdateInfo({
+              ...info,
+              forceUpdate: Boolean(info.forceUpdate || installedBuild < Number(info.minBuild || 0)),
+            });
+            setShowNativeUpdate(true);
+          }
+        } catch (e) {
+          console.log('Native version check skipped:', e?.message);
+        }
+      }
     })();
 
     const unsubscribeTelemetry = subscribeAppOpenTracking();
@@ -433,10 +455,19 @@ export default function App() {
         />
 
         <FinanceComingSoonModal
-          visible={showFinancePromo && !showPrivacy && !showChristmasPrompt}
+          visible={showFinancePromo && !showPrivacy && !showChristmasPrompt && !showNativeUpdate}
           onClose={handleCloseFinancePromo}
           activeColors={activeColors}
           theme={currentTheme}
+        />
+
+        <NativeUpdateModal
+          visible={showNativeUpdate && !showPrivacy}
+          updateInfo={nativeUpdateInfo}
+          installedBuild={Constants.nativeBuildVersion}
+          activeColors={activeColors}
+          theme={currentTheme}
+          onClose={() => setShowNativeUpdate(false)}
         />
 
         {currentTheme.isChristmas && (
