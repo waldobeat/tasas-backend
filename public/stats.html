@@ -627,6 +627,162 @@
             gap: 8px;
             flex-wrap: wrap;
         }
+
+        /* PUSH COMPOSER PANEL */
+        .push-grid {
+            display: grid;
+            grid-template-columns: 1.35fr 1fr;
+            gap: 16px;
+            align-items: start;
+        }
+
+        @media (max-width: 820px) {
+            .push-grid { grid-template-columns: 1fr; }
+        }
+
+        .push-form {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .field-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.74rem;
+            font-weight: 700;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 5px;
+        }
+
+        .push-input,
+        .push-textarea {
+            width: 100%;
+            padding: 12px 14px;
+            border-radius: 13px;
+            border: 1px solid var(--border);
+            background: rgba(5, 7, 11, 0.78);
+            color: var(--text);
+            font-family: inherit;
+            font-size: 0.9rem;
+            font-weight: 600;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .push-textarea {
+            min-height: 92px;
+            resize: vertical;
+            line-height: 1.45;
+        }
+
+        .push-input:focus,
+        .push-textarea:focus {
+            border-color: rgba(0, 229, 255, 0.55);
+        }
+
+        .push-submit-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .push-send-btn {
+            padding: 13px 20px;
+            border: none;
+            border-radius: 14px;
+            background: linear-gradient(135deg, var(--cyan) 0%, var(--mint) 100%);
+            color: #041016;
+            font-family: inherit;
+            font-size: 0.92rem;
+            font-weight: 900;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: transform 0.15s, opacity 0.15s;
+        }
+
+        .push-send-btn:hover:not(:disabled) { transform: translateY(-1px); }
+        .push-send-btn:disabled { opacity: 0.6; cursor: wait; }
+
+        .push-status {
+            font-size: 0.8rem;
+            font-weight: 700;
+            min-height: 18px;
+        }
+
+        .push-status.ok { color: var(--mint); }
+        .push-status.err { color: var(--danger); }
+
+        .android-preview-wrap {
+            background: rgba(5, 7, 11, 0.52);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .android-preview-label {
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .android-notif-card {
+            background: #141B2D;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 16px;
+            padding: 13px 14px;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+        }
+
+        .android-notif-top {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 0.72rem;
+            color: var(--muted);
+            margin-bottom: 6px;
+        }
+
+        .android-notif-dot {
+            width: 18px;
+            height: 18px;
+            border-radius: 6px;
+            background: rgba(0, 229, 255, 0.18);
+            color: var(--cyan);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.62rem;
+        }
+
+        .android-notif-title {
+            font-size: 0.92rem;
+            font-weight: 800;
+            color: #F8FAFC;
+            margin-bottom: 3px;
+            word-break: break-word;
+        }
+
+        .android-notif-body {
+            font-size: 0.82rem;
+            color: #CBD5E1;
+            line-height: 1.4;
+            word-break: break-word;
+            white-space: pre-line;
+        }
     </style>
 </head>
 <body>
@@ -787,6 +943,95 @@
                 </div>
 
                 <div class="metric-list" id="todayBreakdown"></div>
+            </div>
+        </section>
+
+        <!-- PUSH BROADCAST PANEL -->
+        <section class="panel">
+            <div class="panel-header">
+                <div>
+                    <h2 class="panel-title"><i class="fas fa-bullhorn" style="color: var(--cyan);"></i> Enviar Push a la Comunidad</h2>
+                    <div class="panel-sub">Envía una notificación de alta prioridad a todos los usuarios de la app vía API de OneSignal</div>
+                </div>
+                <div class="pills-row">
+                    <button type="button" class="pill-btn" onclick="applyPushTemplate('update')">🚀 Actualización</button>
+                    <button type="button" class="pill-btn" onclick="applyPushTemplate('christmas')">🎄 Navidad</button>
+                    <button type="button" class="pill-btn" onclick="applyPushTemplate('thanks')">💙 Comunidad</button>
+                </div>
+            </div>
+
+            <div class="push-grid">
+                <form class="push-form" onsubmit="handleSendPush(event)">
+                    <div>
+                        <div class="field-label">
+                            <span>Tipo de envío</span>
+                        </div>
+                        <div class="pills-row" id="pushModePills">
+                            <button type="button" class="pill-btn active" data-push-mode="announcement" onclick="setPushMode('announcement')">📢 Mensaje a todos</button>
+                            <button type="button" class="pill-btn" data-push-mode="app_update" onclick="setPushMode('app_update')">🚀 Aviso de actualización (OTA)</button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="field-label">
+                            <span>Título</span>
+                            <span id="pushTitleCount">0 / 120</span>
+                        </div>
+                        <input
+                            type="text"
+                            id="pushTitleInput"
+                            class="push-input"
+                            maxlength="120"
+                            placeholder="Ej: 🎄 ¡Ya llegó el Modo Navideño a La Tasa!"
+                            oninput="updatePushPreview()"
+                            required
+                        >
+                    </div>
+
+                    <div>
+                        <div class="field-label">
+                            <span>Mensaje</span>
+                            <span id="pushBodyCount">0 / 500</span>
+                        </div>
+                        <textarea
+                            id="pushBodyInput"
+                            class="push-textarea"
+                            maxlength="500"
+                            placeholder="Escribe el mensaje que llegará a todos tus usuarios..."
+                            oninput="updatePushPreview()"
+                            required
+                        ></textarea>
+                    </div>
+
+                    <div class="push-submit-row">
+                        <button type="submit" class="push-send-btn" id="pushSendBtn">
+                            <i class="fas fa-paper-plane"></i>
+                            <span>Enviar a todos</span>
+                        </button>
+                        <button type="button" class="btn" onclick="clearPushForm()">Limpiar</button>
+                    </div>
+
+                    <div class="push-status" id="pushStatus"></div>
+                </form>
+
+                <div class="android-preview-wrap">
+                    <div class="android-preview-label">
+                        <i class="fab fa-android" style="color: var(--mint);"></i>
+                        <span>Vista previa en Android</span>
+                    </div>
+                    <div class="android-notif-card">
+                        <div class="android-notif-top">
+                            <span class="android-notif-dot"><i class="fas fa-bolt"></i></span>
+                            <strong style="color: #E2E8F0;">La Tasa</strong>
+                            <span>· ahora</span>
+                        </div>
+                        <div class="android-notif-title" id="previewPushTitle">Título de tu notificación</div>
+                        <div class="android-notif-body" id="previewPushBody">Aquí aparecerá cómo verán el mensaje los usuarios en su teléfono.</div>
+                    </div>
+                    <div style="font-size: 0.74rem; color: var(--muted); line-height: 1.45;">
+                        Se envía con <strong>prioridad alta (10)</strong> y en ambos idiomas (ES/EN) para garantizar entrega inmediata en Android.
+                    </div>
+                </div>
             </div>
         </section>
 
@@ -1184,6 +1429,113 @@
                     </tr>
                 `;
             }).join('');
+        }
+
+        // --- PUSH BROADCAST CONTROLLER ---
+        let pushMode = 'announcement';
+
+        const PUSH_TEMPLATES = {
+            update: {
+                mode: 'app_update',
+                title: '🚀 ¡Nueva actualización disponible!',
+                body: 'Abre La Tasa ahora para disfrutar el nuevo convertidor con teclado nativo, 2 modos navideños y mejoras de velocidad.'
+            },
+            christmas: {
+                mode: 'app_update',
+                title: '🎄 ¡Llegó el Modo Navideño a La Tasa!',
+                body: 'Abre la app y elige entre Navidad Clásica o Navidad Dorada con nieve animada. ¡Felices fiestas!'
+            },
+            thanks: {
+                mode: 'announcement',
+                title: '💙 ¡Gracias por ser parte de La Tasa!',
+                body: 'Muchas gracias por descargar nuestra app y sumarte a esta comunidad. Pronto llegará el nuevo Control Financiero.'
+            }
+        };
+
+        function setPushMode(mode) {
+            pushMode = mode;
+            document.querySelectorAll('#pushModePills .pill-btn').forEach(b => {
+                b.classList.toggle('active', b.dataset.pushMode === mode);
+            });
+        }
+
+        function applyPushTemplate(key) {
+            const tpl = PUSH_TEMPLATES[key];
+            if (!tpl) return;
+            setPushMode(tpl.mode);
+            document.getElementById('pushTitleInput').value = tpl.title;
+            document.getElementById('pushBodyInput').value = tpl.body;
+            document.getElementById('pushStatus').textContent = '';
+            updatePushPreview();
+        }
+
+        function clearPushForm() {
+            document.getElementById('pushTitleInput').value = '';
+            document.getElementById('pushBodyInput').value = '';
+            document.getElementById('pushStatus').textContent = '';
+            updatePushPreview();
+        }
+
+        function updatePushPreview() {
+            const title = document.getElementById('pushTitleInput').value;
+            const body = document.getElementById('pushBodyInput').value;
+            document.getElementById('pushTitleCount').textContent = `${title.length} / 120`;
+            document.getElementById('pushBodyCount').textContent = `${body.length} / 500`;
+            document.getElementById('previewPushTitle').textContent = title.trim() || 'Título de tu notificación';
+            document.getElementById('previewPushBody').textContent = body.trim() || 'Aquí aparecerá cómo verán el mensaje los usuarios en su teléfono.';
+        }
+
+        async function handleSendPush(e) {
+            e.preventDefault();
+            const title = document.getElementById('pushTitleInput').value.trim();
+            const body = document.getElementById('pushBodyInput').value.trim();
+            const statusEl = document.getElementById('pushStatus');
+            const btn = document.getElementById('pushSendBtn');
+
+            if (!title || !body) return;
+            if (!window.confirm(`¿Enviar esta notificación a TODOS los usuarios suscritos?\n\n${title}\n${body}`)) {
+                return;
+            }
+
+            btn.disabled = true;
+            statusEl.className = 'push-status';
+            statusEl.textContent = 'Enviando notificación...';
+
+            try {
+                const res = await fetch('/api/admin/send-push', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'x-admin-key': state.adminKey
+                    },
+                    body: JSON.stringify({ title, body, mode: pushMode })
+                });
+                const data = await res.json();
+
+                if (res.status === 401) {
+                    logout();
+                    return;
+                }
+
+                if (!res.ok || !data.ok) {
+                    statusEl.className = 'push-status err';
+                    statusEl.textContent = `❌ Error: ${data.error || 'No se pudo enviar'}`;
+                    return;
+                }
+
+                statusEl.className = 'push-status ok';
+                if (data.skipped) {
+                    statusEl.textContent = '⚠️ Guardado localmente (revisa ONESIGNAL_APP_ID / ONESIGNAL_REST_API_KEY en Render).';
+                } else {
+                    const recText = typeof data.recipients === 'number' ? ` · Destinatarios: ${data.recipients}` : '';
+                    statusEl.textContent = `✅ Notificación enviada con éxito${recText}`;
+                }
+            } catch (err) {
+                statusEl.className = 'push-status err';
+                statusEl.textContent = '❌ Error de red al enviar la notificación.';
+            } finally {
+                btn.disabled = false;
+            }
         }
 
         // Auto-init from ?key=... or saved storage

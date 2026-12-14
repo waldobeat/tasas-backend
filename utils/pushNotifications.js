@@ -29,6 +29,7 @@ async function broadcastNotification(title, body, data = {}, options = {}) {
         contents: { en: body, es: body },
         headings: { en: title, es: title },
         data: { ...data, type: alertType },
+        priority: 10,
         android_accent_color: options.accentColor || 'FF00E5FF',
     };
 
@@ -51,13 +52,14 @@ async function broadcastNotification(title, body, data = {}, options = {}) {
             timeout: 10000
         });
 
-        console.log(`✅ OneSignal Broadcast enviado (${alertType}). ID: ${response.data.id}`);
+        console.log(`✅ OneSignal Broadcast enviado (${alertType}). ID: ${response.data.id} | Recipients: ${response.data.recipients ?? 'n/a'}`);
         const saved = appendAlert({ type: alertType, title, body, data, delivered: true });
-        return { id: response.data.id, alert: saved };
+        return { id: response.data.id, recipients: response.data.recipients ?? null, alert: saved };
     } catch (error) {
-        console.error("Error en OneSignal Broadcast:", error.response ? error.response.data : error.message);
+        const detail = error.response ? JSON.stringify(error.response.data) : error.message;
+        console.error("Error en OneSignal Broadcast:", detail);
         const saved = appendAlert({ type: alertType, title, body, data, delivered: false });
-        return { error: error.message, alert: saved };
+        return { error: detail, alert: saved };
     }
 }
 

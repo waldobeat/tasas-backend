@@ -183,6 +183,51 @@ app.get('/api/admin/stats', async (req, res) => {
     }
 });
 
+// Admin push broadcast endpoint (protected by ADMIN_KEY)
+app.post('/api/admin/send-push', async (req, res) => {
+    try {
+        const adminKey = process.env.ADMIN_KEY;
+        const providedKey = req.headers['x-admin-key'] || req.query.key;
+        if (adminKey && providedKey !== adminKey) {
+            return res.status(401).json({ error: 'No autorizado' });
+        }
+
+        const rawTitle = String(req.body?.title || '').trim();
+        const rawBody = String(req.body?.body || '').trim();
+        const mode = req.body?.mode === 'app_update' ? 'app_update' : 'announcement';
+
+        if (!rawTitle || !rawBody) {
+            return res.status(400).json({ error: 'Debes escribir título y mensaje' });
+        }
+
+        const title = rawTitle.slice(0, 120);
+        const body = rawBody.slice(0, 500);
+
+        const result = await broadcastNotification(
+            title,
+            body,
+            { type: mode, source: 'admin_dashboard' },
+            {
+                accentColor: mode === 'app_update' ? 'FF10B981' : 'FF00E5FF'
+            }
+        );
+
+        if (result?.error) {
+            return res.status(502).json({ ok: false, error: result.error });
+        }
+
+        res.json({
+            ok: true,
+            skipped: Boolean(result?.skipped),
+            id: result?.id || null,
+            recipients: result?.recipients ?? null
+        });
+    } catch (error) {
+        console.error('Error in /api/admin/send-push:', error);
+        res.status(500).json({ ok: false, error: error.message });
+    }
+});
+
 app.get(['/stats', '/admin'], (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'stats.html'));
 });
