@@ -221,7 +221,27 @@ async function createDebt(uid, payload = {}) {
         return { ok: false, status: 400, error: 'Ingresa un monto en USD mayor a 0.' };
     }
 
-    const installments = buildInstallments(totalAmount, installmentsCount, firstDueDate, intervalDays, noDueDate);
+    let installments;
+    if (Array.isArray(payload.customInstallments) && payload.customInstallments.length > 0) {
+        installments = payload.customInstallments.slice(0, 36).map((c, idx) => {
+            const amt = parseFloat(String(c?.amount ?? '0').replace(',', '.'));
+            const dStr = c?.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(String(c.dueDate)) ? String(c.dueDate) : null;
+            return {
+                number: idx + 1,
+                amount: Number.isFinite(amt) && amt > 0 ? Number(amt.toFixed(2)) : Number((totalAmount / payload.customInstallments.length).toFixed(2)),
+                dueDate: dStr,
+                overdue: Boolean(c?.overdue),
+                paid: Boolean(c?.paid),
+                paidAt: c?.paid ? new Date().toISOString() : null
+            };
+        });
+    } else {
+        installments = buildInstallments(totalAmount, installmentsCount, firstDueDate, intervalDays, noDueDate);
+    }
+
+    const effectiveCount = installments.length;
+    const hasAnyDate = installments.some((i) => Boolean(i.dueDate));
+    const hasOverdue = Boolean(payload.hasOverdue) || installments.some((i) => Boolean(i.overdue));
     const now = Date.now();
     const db = getDatabaseInstance();
 
@@ -238,11 +258,12 @@ async function createDebt(uid, payload = {}) {
         provider,
         description: description || provider,
         totalAmount: Number(totalAmount.toFixed(2)),
-        installmentsCount,
+        installmentsCount: effectiveCount,
         intervalDays,
-        hasDueDate: Boolean(firstDueDate),
+        hasDueDate: hasAnyDate,
+        hasOverdue,
         installments,
-        completed: false,
+        completed: installments.every((i) => Boolean(i.paid)),
         createdAt: now,
         updatedAt: now
     };

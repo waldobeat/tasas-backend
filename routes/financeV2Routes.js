@@ -140,14 +140,15 @@ router.post('/scan-screenshot', requireFinanceAuth, async (req, res) => {
         const prompt = [
             `Eres Manguangua, experto en finanzas venezolanas. Hoy es ${todayIso}.`,
             'Analiza esta captura de pantalla (puede ser Cashea, Krece, Ubii, Shein, tarjeta de crédito, banco, factura o lista de deudas).',
-            'Extrae TODAS las deudas o cuotas pendientes que aparezcan en la imagen.',
+            'Extrae TODAS las deudas, cuotas pendientes Y CUOTAS EN RETRASO/VENCIDAS/MORA que aparezcan en la imagen.',
             'Devuelve EXCLUSIVAMENTE un JSON válido sin texto extra ni bloques markdown, con esta estructura exacta:',
-            '{"debts":[{"provider":"Nombre del comercio o app (ej. Cashea, Krece, Ubii, Shein, Banesco, etc.)","description":"Breve descripción opcional","totalAmount":26.50,"installmentsCount":3,"intervalDays":14,"firstDueDate":"YYYY-MM-DD o null"}]}',
-            'Reglas:',
-            '- totalAmount debe ser el monto pendiente TOTAL en USD (número positivo). Si el monto está en cuotas (ej. 3 cuotas de $10), totalAmount es 30 y installmentsCount es 3.',
-            '- Si no se ven cuotas, usa installmentsCount: 1.',
-            '- Si no se ve ninguna fecha de vencimiento clara en la captura, pon firstDueDate: null (NO inventes fechas).',
-            '- Si se ve una fecha de próxima cuota (ej. 28 Dic o 28/12), conviértela a formato YYYY-MM-DD usando el año actual o el próximo si ya pasó.',
+            '{"debts":[{"provider":"Nombre exacto del comercio/app si aparece visible (ej. Cashea, Krece, Ubii, Shein, Banesco) o null si NO se ve claro de qué empresa/app es","description":"Breve descripción o comercio de la compra","totalAmount":26.50,"installmentsCount":3,"intervalDays":14,"firstDueDate":"YYYY-MM-DD o null","hasOverdue":false,"installments":[{"amount":8.83,"dueDate":"YYYY-MM-DD o null","overdue":false}]}]}',
+            'Reglas MUY importantes:',
+            '- Si la captura NO muestra claramente el nombre del proveedor/empresa (Cashea, Krece, Ubii, banco, tienda, etc.), pon "provider": null. NO inventes ni adivines el proveedor.',
+            '- Incluye TODAS las cuotas pendientes, incluyendo las que estén VENCIDAS o EN RETRASO/MORA (márcalas con "overdue": true y "hasOverdue": true, manteniendo su fecha real aunque sea anterior a hoy).',
+            '- Si la imagen lista cuotas individuales con sus montos y fechas exactas, llena el arreglo "installments" con cada cuota pendiente en orden cronológico.',
+            '- totalAmount debe ser la suma total pendiente en USD (incluyendo cuotas vencidas/mora si aparecen).',
+            '- Si no se ve ninguna fecha clara, pon dueDate: null y firstDueDate: null (NO inventes fechas).',
             '- Si la imagen NO contiene ninguna deuda o monto pendiente reconocible, devuelve {"debts":[]}.'
         ].join('\n');
 
@@ -219,30 +220,49 @@ router.post('/scan-screenshot', requireFinanceAuth, async (req, res) => {
         }
 
         const createdDebts = [];
+        const needsProviderDebts = [];
         let totalAddedUsd = 0;
+        const unknownNames = new Set(['', 'null', 'none', 'otro', 'otra', 'desconocido', 'desconocida', 'n/a', 'na', 'sin nombre', 'empresa', 'proveedor', 'tienda', 'deuda']);
 
         for (const item of rawDebts.slice(0, 12)) {
             const amt = parseFloat(String(item?.totalAmount ?? '0').replace(',', '.'));
             if (!Number.isFinite(amt) || amt <= 0) continue;
 
+            const rawProv = String(item?.provider ?? '').trim();
+            const isUnknownProvider = unknownNames.has(rawProv.toLowerCase());
+            const customInstallments = Array.isArray(item?.installments) && item.installments.length > 0
+                ? item.installments
+                : null;
             const hasValidDate = Boolean(item?.firstDueDate && /^\d{4}-\d{2}-\d{2}$/.test(String(item.firstDueDate)));
-            const result = await createDebt(req.financeUser.uid, {
-                provider: String(item?.provider || 'Otro').trim().slice(0, 32),
-                description: String(item?.description || item?.provider || 'Deuda').trim().slice(0, 80),
-                totalAmount: amt,
-                installmentsCount: Math.min(Math.max(parseInt(item?.installmentsCount || '1', 10) || 1, 1), 36),
+            const hasOverdue = Boolean(item?.hasOverdue) || (customInstallments ? customInstallments.some((c) => Boolean(c?.overdue)) : false);
+
+            const normalizedPayload = {
+                provider: isUnknownProvider ? null : rawProv.slice(0, 32),
+                description: String(item?.description || rawProv || '').trim().slice(0, 80),
+                totalAmount: Number(amt.toFixed(2)),
+                installmentsCount: customInstallments
+                    ? customInstallments.length
+                    : Math.min(Math.max(parseInt(item?.installmentsCount || '1', 10) || 1, 1), 36),
                 intervalDays: Math.min(Math.max(parseInt(item?.intervalDays || '14', 10) || 14, 1), 60),
                 firstDueDate: hasValidDate ? String(item.firstDueDate) : null,
-                noDueDate: !hasValidDate
-            });
+                noDueDate: !hasValidDate && !(customInstallments && customInstallments.some((c) => Boolean(c?.dueDate))),
+                hasOverdue,
+                customInstallments
+            };
 
+            if (isUnknownProvider) {
+                needsProviderDebts.push(normalizedPayload);
+                continue;
+            }
+
+            const result = await createDebt(req.financeUser.uid, normalizedPayload);
             if (result.ok && result.debt) {
                 createdDebts.push(result.debt);
                 totalAddedUsd += Number(result.debt.totalAmount) || 0;
             }
         }
 
-        if (createdDebts.length === 0) {
+        if (createdDebts.length === 0 && needsProviderDebts.length === 0) {
             return res.status(422).json({
                 ok: false,
                 destroyed: true,
@@ -255,6 +275,8 @@ router.post('/scan-screenshot', requireFinanceAuth, async (req, res) => {
             ok: true,
             destroyed: true,
             createdDebts,
+            needsProvider: needsProviderDebts.length > 0,
+            needsProviderDebts,
             totalAddedUsd: Number(totalAddedUsd.toFixed(2)),
             allDebts
         });
