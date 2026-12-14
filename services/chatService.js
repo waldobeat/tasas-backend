@@ -1,5 +1,6 @@
 const { getDatabaseInstance } = require('./firebaseStats');
 const { sendMentionNotification } = require('../utils/pushNotifications');
+const { validateChatMessage, validateChatUsername } = require('./chatModeration');
 
 const MESSAGE_TTL_MS = 24 * 60 * 60 * 1000; // 24 horas exactas
 const MAX_MESSAGES_RETURNED = 80;
@@ -71,6 +72,11 @@ async function registerUsername(rawDeviceId, rawUsername) {
             status: 400,
             error: 'El usuario debe tener entre 3 y 18 caracteres (solo letras, números y _).'
         };
+    }
+
+    const userCheck = validateChatUsername(norm.username);
+    if (!userCheck.ok) {
+        return { ok: false, status: 400, code: userCheck.reason, error: userCheck.error };
     }
 
     const { username, usernameLower } = norm;
@@ -176,6 +182,11 @@ async function postMessage({ deviceId: rawDeviceId, text: rawText }) {
 
     if (!cleanText) {
         return { ok: false, status: 400, error: 'Escribe un mensaje antes de enviar.' };
+    }
+
+    const msgCheck = validateChatMessage(cleanText);
+    if (!msgCheck.ok) {
+        return { ok: false, status: 400, code: msgCheck.reason, error: msgCheck.error };
     }
 
     const user = await getDeviceUser(deviceId);
