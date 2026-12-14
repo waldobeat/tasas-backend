@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { StyleSheet, Text, View, ScrollView, Animated, TouchableOpacity, RefreshControl, ActivityIndicator, Platform } from 'react-native';
+import { StyleSheet, Text, View, ScrollView, Animated, TouchableOpacity, RefreshControl, ActivityIndicator, Platform, AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import * as Updates from 'expo-updates';
@@ -25,6 +25,7 @@ import ChristmasSnow from './src/components/ChristmasSnow';
 import ChristmasModeModal from './src/components/ChristmasModeModal';
 import FinanceComingSoonModal from './src/components/FinanceComingSoonModal';
 import NativeUpdateModal from './src/components/NativeUpdateModal';
+import ManguanguaModal from './src/components/ManguanguaModal';
 import UpdateModal from './src/components/UpdateModal';
 import { THEMES, LIGHT_PALETTE, DARK_PALETTE, CHRISTMAS_PALETTES } from './src/styles/theme';
 import { useRates } from './src/hooks/useRates';
@@ -78,6 +79,8 @@ export default function App() {
   const [showFinancePromo, setShowFinancePromo] = useState(false);
   const [nativeUpdateInfo, setNativeUpdateInfo] = useState(null);
   const [showNativeUpdate, setShowNativeUpdate] = useState(false);
+  const [showManguangua, setShowManguangua] = useState(false);
+  const [showManguanguaGreeting, setShowManguanguaGreeting] = useState(true);
   const [isAppReady, setIsAppReady] = useState(false);
 
   const [showUpdateModal, setShowUpdateModal] = useState(false);
@@ -86,11 +89,18 @@ export default function App() {
   const [isUpdatePending, setIsUpdatePending] = useState(false);
   const [hasUpdateError, setHasUpdateError] = useState(false);
   const progressAnim = useRef(new Animated.Value(0)).current;
+  const lastOtaCheckRef = useRef(0);
 
   const checkAndFetchOTA = useCallback(async (manual = false) => {
     if (__DEV__) {
       return { status: 'dev' };
     }
+    const now = Date.now();
+    if (!manual && now - lastOtaCheckRef.current < 180000) {
+      return { status: 'throttled' };
+    }
+    lastOtaCheckRef.current = now;
+
     let updateWasAvailable = false;
     try {
       setHasUpdateError(false);
@@ -112,9 +122,19 @@ export default function App() {
         ]);
 
         setDownloadProgress(1);
-        Animated.timing(progressAnim, { toValue: 1, duration: 400, useNativeDriver: false }).start();
+        Animated.timing(progressAnim, { toValue: 1, duration: 350, useNativeDriver: false }).start();
         setIsDownloading(false);
         setIsUpdatePending(true);
+
+        // Aplicar automaticamente sin obligar al usuario a tocar nada
+        setTimeout(async () => {
+          try {
+            await Updates.reloadAsync();
+          } catch {
+            // Si falla el reinicio automatico, queda el boton Reiniciar / Descargar manualmente
+          }
+        }, 750);
+
         return { status: 'updated' };
       }
       return { status: 'up_to_date' };
@@ -186,6 +206,14 @@ export default function App() {
 
     const unsubscribeTelemetry = subscribeAppOpenTracking();
 
+    let prevAppState = AppState.currentState;
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (prevAppState && /inactive|background/.test(prevAppState) && nextState === 'active') {
+        checkAndFetchOTA(false);
+      }
+      prevAppState = nextState;
+    });
+
     try {
       const oneSignalAppId = Constants.expoConfig?.extra?.onesignalAppId || 'd2b69155-b19c-4d4f-a417-b7f2dfd63fe8';
       if (__DEV__) {
@@ -198,6 +226,7 @@ export default function App() {
 
     return () => {
       unsubscribeTelemetry?.();
+      appStateSub?.remove();
     };
   }, [checkAndFetchOTA]);
 
@@ -456,6 +485,70 @@ export default function App() {
           hasTriggeredTarget={Boolean(triggeredTarget)}
         />
 
+        {/* Boton flotante y burbuja de saludo de Manguangua IA */}
+        {activeTab !== 'chat' && (
+          <View style={styles.manguanguaFabWrap} pointerEvents="box-none">
+            {showManguanguaGreeting && (
+              <TouchableOpacity
+                activeOpacity={0.9}
+                onPress={() => {
+                  setShowManguanguaGreeting(false);
+                  setShowManguangua(true);
+                }}
+                style={[
+                  styles.manguanguaBubble,
+                  {
+                    backgroundColor: activeColors.surface || '#131722',
+                    borderColor: currentTheme.primary + '65',
+                  },
+                ]}
+              >
+                <Text style={[styles.manguanguaBubbleText, { color: activeColors.textDark }]}>
+                  Hola, soy <Text style={{ color: '#FBBF24', fontWeight: '900' }}>Manguangua</Text> 👋 ¿En qué puedo ayudarte?
+                </Text>
+                <TouchableOpacity
+                  onPress={() => setShowManguanguaGreeting(false)}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  style={{ paddingLeft: 6 }}
+                >
+                  <Text style={{ color: activeColors.secondary, fontSize: 13, fontWeight: '800' }}>✕</Text>
+                </TouchableOpacity>
+              </TouchableOpacity>
+            )}
+
+            <TouchableOpacity
+              activeOpacity={0.88}
+              onPress={() => {
+                setShowManguanguaGreeting(false);
+                setShowManguangua(true);
+              }}
+              style={[
+                styles.manguanguaFab,
+                {
+                  backgroundColor: activeColors.surface || '#131722',
+                  borderColor: '#F59E0B',
+                  shadowColor: '#F59E0B',
+                },
+              ]}
+            >
+              <Text style={{ fontSize: 25 }}>🥭</Text>
+              <View style={styles.manguanguaDot} />
+            </TouchableOpacity>
+          </View>
+        )}
+
+        <ManguanguaModal
+          visible={showManguangua}
+          onClose={() => setShowManguangua(false)}
+          rates={rates}
+          history={history}
+          valueDate={valueDate}
+          analytics={analytics}
+          lastUpdated={lastUpdated}
+          activeColors={activeColors}
+          theme={currentTheme}
+        />
+
         <SettingsMenu
           visible={showSettings}
           onClose={() => setShowSettings(false)}
@@ -597,5 +690,57 @@ const styles = StyleSheet.create({
     color: '#05070B',
     fontWeight: '900',
     fontSize: 12,
+  },
+  manguanguaFabWrap: {
+    position: 'absolute',
+    right: 16,
+    bottom: 92,
+    alignItems: 'flex-end',
+    gap: 8,
+    zIndex: 60,
+  },
+  manguanguaBubble: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    maxWidth: 255,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: 18,
+    borderWidth: 1.2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.32,
+    shadowRadius: 12,
+    elevation: 10,
+  },
+  manguanguaBubbleText: {
+    fontSize: 12,
+    fontWeight: '600',
+    lineHeight: 16.5,
+    flexShrink: 1,
+  },
+  manguanguaFab: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.4,
+    shadowRadius: 12,
+    elevation: 12,
+    position: 'relative',
+  },
+  manguanguaDot: {
+    position: 'absolute',
+    top: 3,
+    right: 3,
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    backgroundColor: '#22C55E',
+    borderWidth: 2,
+    borderColor: '#131722',
   },
 });
