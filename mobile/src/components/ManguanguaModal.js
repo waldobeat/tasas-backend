@@ -7,26 +7,29 @@ import {
     TextInput,
     TouchableOpacity,
     FlatList,
-    ScrollView,
     StyleSheet,
     Keyboard,
     Platform,
     StatusBar,
+    Vibration,
+    Share,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { askManguanguaSmart } from '../utils/manguanguaEngine';
 
 const MANGUANGUA_AVATAR = require('../../assets/manguangua-avatar.png');
+const CHAT_STORAGE_KEY = 'manguangua_chat_history_v1';
+const SOUND_PREF_KEY = 'manguangua_sound_enabled_v1';
+const HISTORY_TTL_MS = 24 * 60 * 60 * 1000; // 24 horas por dispositivo
 
-const QUICK_PROMPTS = [
-    '¿Cuánto son 12$ en bolívares?',
-    '¿Cómo está Binance?',
-    '¿Me conviene pagar $50 en bolívares?',
-    'Tasas de hoy',
-    '5000 bs en dólares',
-    '¿Cuánto subió el dólar?',
-];
+const createWelcomeMessage = () => ({
+    id: `welcome_${Date.now()}`,
+    from: 'bot',
+    text: '¡Hola! Soy Manguangua, tu asistente de La Tasa.\n\nPregúntame lo que necesites: tasas en vivo, cuánto son 12$ en bolívares, Binance P2P o cualquier duda de la app.',
+    ts: Date.now(),
+});
 
 function formatTime(ts) {
     try {
@@ -53,17 +56,12 @@ const ManguanguaModal = ({
     theme,
 }) => {
     const insets = useSafeAreaInsets();
-    const [messages, setMessages] = useState([
-        {
-            id: 'welcome',
-            from: 'bot',
-            text: '¡Hola! Soy Manguangua, tu asistente inteligente de La Tasa.\n\nPregúntame lo que quieras: cuánto son 12$ en bolívares, cómo está Binance, si te conviene pagar en bolívares o cualquier duda de la app.',
-            ts: Date.now(),
-        },
-    ]);
+    const [messages, setMessages] = useState([createWelcomeMessage()]);
     const [input, setInput] = useState('');
     const [isTyping, setIsTyping] = useState(false);
     const [memory, setMemory] = useState({});
+    const [soundEnabled, setSoundEnabled] = useState(true);
+    const [hydrated, setHydrated] = useState(false);
 
     // Manejo exacto del teclado en Android e iOS sin recortes ni espacios dobles
     const [keyboardHeight, setKeyboardHeight] = useState(0);
@@ -78,6 +76,88 @@ const ManguanguaModal = ({
     const textMain = activeColors?.textDark || '#F8FAFC';
     const textSub = activeColors?.secondary || '#8E99AD';
     const accent = theme?.primary || '#38BDF8';
+
+    // Cargar conversacion guardada (solo ultimas 24 horas) y preferencia de aviso
+    useEffect(() => {
+        if (!visible) return;
+        let mounted = true;
+
+        (async () => {
+            try {
+                const [savedChatStr, savedSoundStr] = await Promise.all([
+                    AsyncStorage.getItem(CHAT_STORAGE_KEY),
+                    AsyncStorage.getItem(SOUND_PREF_KEY),
+                ]);
+                if (!mounted) return;
+
+                if (savedSoundStr !== null) {
+                    setSoundEnabled(savedSoundStr === 'true');
+                }
+
+                const cutoff = Date.now() - HISTORY_TTL_MS;
+                if (savedChatStr) {
+                    const parsed = JSON.parse(savedChatStr);
+                    const validMsgs = Array.isArray(parsed?.messages)
+                        ? parsed.messages.filter((m) => m && Number(m.ts) >= cutoff)
+                        : [];
+
+                    if (validMsgs.length > 0) {
+                        setMessages(validMsgs);
+                        if (parsed?.memory && typeof parsed.memory === 'object') {
+                            setMemory(parsed.memory);
+                        }
+                    } else {
+                        const fresh = [createWelcomeMessage()];
+                        setMessages(fresh);
+                        setMemory({});
+                        await AsyncStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify({ messages: fresh, memory: {} }));
+                    }
+                }
+            } catch (e) {
+                console.log('Manguangua history load error:', e?.message);
+            } finally {
+                if (mounted) {
+                    setHydrated(true);
+                    setTimeout(() => listRef.current?.scrollToEnd({ animated: false }), 120);
+                }
+            }
+        })();
+
+        return () => { mounted = false; };
+    }, [visible]);
+
+    // Persistir historial y memoria en el dispositivo (limpiando >24h)
+    const persistChat = async (nextMessages, nextMemory) => {
+        try {
+            const cutoff = Date.now() - HISTORY_TTL_MS;
+            const trimmed = nextMessages
+                .filter((m) => m && Number(m.ts) >= cutoff)
+                .slice(-60);
+            await AsyncStorage.setItem(
+                CHAT_STORAGE_KEY,
+                JSON.stringify({ messages: trimmed, memory: nextMemory || {} })
+            );
+        } catch {}
+    };
+
+    const toggleSound = async () => {
+        const next = !soundEnabled;
+        setSoundEnabled(next);
+        try {
+            await AsyncStorage.setItem(SOUND_PREF_KEY, String(next));
+        } catch {}
+        if (next) {
+            try { Vibration.vibrate(20); } catch {}
+        }
+    };
+
+    const triggerReplyFeedback = () => {
+        if (!soundEnabled) return;
+        try {
+            // Toque sutil tipo notificacion de mensaje recibido
+            Vibration.vibrate(Platform.OS === 'android' ? [0, 22, 45, 18] : 20);
+        } catch {}
+    };
 
     useEffect(() => {
         if (!visible) {
@@ -110,7 +190,6 @@ const ManguanguaModal = ({
         }
     };
 
-    // Si el sistema ya redimensiono el modal (adjustResize), no duplicamos el padding
     const osResizedDelta = fullHeightRef.current > 0 && layoutHeight > 0
         ? fullHeightRef.current - layoutHeight
         : 0;
@@ -124,20 +203,22 @@ const ManguanguaModal = ({
 
         const now = Date.now();
         const userMsg = { id: `u_${now}`, from: 'user', text: clean, ts: now };
-        const updatedMessages = [...messages, userMsg];
-        setMessages(updatedMessages);
+        const afterUser = [...messages, userMsg];
+        setMessages(afterUser);
         setInput('');
         setIsTyping(true);
+        persistChat(afterUser, memory);
         setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
 
         const result = await askManguanguaSmart(
             clean,
             { rates, history, valueDate, analytics, lastUpdated, memory },
-            updatedMessages
+            afterUser
         );
 
+        const nextMemory = result.nextMemory ? { ...memory, ...result.nextMemory } : memory;
         if (result.nextMemory) {
-            setMemory((prev) => ({ ...prev, ...result.nextMemory }));
+            setMemory(nextMemory);
         }
 
         const botMsg = {
@@ -148,22 +229,33 @@ const ManguanguaModal = ({
             ts: Date.now(),
         };
 
-        setMessages((prev) => [...prev, botMsg]);
+        const afterBot = [...afterUser, botMsg];
+        setMessages(afterBot);
         setIsTyping(false);
+        persistChat(afterBot, nextMemory);
+        triggerReplyFeedback();
         setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
     };
 
-    const handleClear = () => {
+    const handleClear = async () => {
         setIsTyping(false);
         setMemory({});
-        setMessages([
+        const fresh = [
             {
                 id: `welcome_${Date.now()}`,
                 from: 'bot',
-                text: '¡Chat reiniciado! Soy Manguangua, ¿en qué puedo ayudarte ahora?',
+                text: 'Conversación borrada. Soy Manguangua, ¿en qué puedo ayudarte ahora?',
                 ts: Date.now(),
             },
-        ]);
+        ];
+        setMessages(fresh);
+        await persistChat(fresh, {});
+    };
+
+    const handleShareMessage = async (text) => {
+        try {
+            await Share.share({ message: text });
+        } catch {}
     };
 
     return (
@@ -212,6 +304,18 @@ const ManguanguaModal = ({
                             </Text>
                         </View>
 
+                        <TouchableOpacity
+                            onPress={toggleSound}
+                            style={[styles.iconBtn, { backgroundColor: surfaceAlt }]}
+                            accessibilityLabel="Activar o silenciar aviso de respuesta"
+                        >
+                            <Ionicons
+                                name={soundEnabled ? 'volume-high-outline' : 'volume-mute-outline'}
+                                size={18}
+                                color={soundEnabled ? accent : textSub}
+                            />
+                        </TouchableOpacity>
+
                         <TouchableOpacity onPress={handleClear} style={[styles.iconBtn, { backgroundColor: surfaceAlt }]}>
                             <Ionicons name="trash-outline" size={17} color={textSub} />
                         </TouchableOpacity>
@@ -226,7 +330,19 @@ const ManguanguaModal = ({
                         contentContainerStyle={styles.listContent}
                         showsVerticalScrollIndicator={false}
                         keyboardShouldPersistTaps="handled"
-                        onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
+                        onContentSizeChange={() => {
+                            if (hydrated) listRef.current?.scrollToEnd({ animated: false });
+                        }}
+                        ListHeaderComponent={
+                            <View style={styles.sessionNoticeWrap}>
+                                <View style={[styles.sessionNotice, { backgroundColor: surface, borderColor: border }]}>
+                                    <Ionicons name="time-outline" size={12} color={textSub} />
+                                    <Text style={[styles.sessionNoticeText, { color: textSub }]}>
+                                        Chat privado · Historial guardado 24h en tu dispositivo
+                                    </Text>
+                                </View>
+                            </View>
+                        }
                         ListFooterComponent={
                             isTyping ? (
                                 <View style={[styles.row, styles.rowLeft, { marginTop: 4 }]}>
@@ -244,7 +360,10 @@ const ManguanguaModal = ({
                                     {!isUser && (
                                         <Image source={MANGUANGUA_AVATAR} style={styles.miniAvatar} />
                                     )}
-                                    <View
+                                    <TouchableOpacity
+                                        activeOpacity={0.92}
+                                        onLongPress={() => handleShareMessage(item.text)}
+                                        delayLongPress={400}
                                         style={[
                                             styles.bubble,
                                             isUser
@@ -278,36 +397,18 @@ const ManguanguaModal = ({
                                                 <Ionicons name="checkmark-done" size={13} color="rgba(9,11,16,0.72)" />
                                             )}
                                         </View>
-                                    </View>
+                                    </TouchableOpacity>
                                 </View>
                             );
                         }}
                     />
 
-                    {/* Sugerencias rapidas (se ocultan mientras el teclado esta abierto para dejar maximo espacio visible) */}
-                    {keyboardHeight === 0 && (
-                        <View style={[styles.quickBar, { borderTopColor: border, backgroundColor: bg }]}>
-                            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickScroll}>
-                                {QUICK_PROMPTS.map((q) => (
-                                    <TouchableOpacity
-                                        key={q}
-                                        activeOpacity={0.75}
-                                        onPress={() => sendQuestion(q)}
-                                        style={[styles.quickChip, { backgroundColor: surface, borderColor: border }]}
-                                    >
-                                        <Text style={[styles.quickChipText, { color: textMain }]}>{q}</Text>
-                                    </TouchableOpacity>
-                                ))}
-                            </ScrollView>
-                        </View>
-                    )}
-
-                    {/* Barra de escritura siempre visible encima del teclado */}
+                    {/* Barra de escritura limpia, sin accesos directos encima */}
                     <View style={[styles.composer, { backgroundColor: surface, borderTopColor: border }]}>
                         <TextInput
                             value={input}
                             onChangeText={setInput}
-                            placeholder="Escribe tu pregunta a Manguangua..."
+                            placeholder="Escribe tu mensaje..."
                             placeholderTextColor={textSub + '90'}
                             multiline
                             maxLength={400}
@@ -352,7 +453,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: 12,
         paddingVertical: 11,
         borderBottomWidth: 1,
-        gap: 10,
+        gap: 9,
     },
     backBtn: {
         padding: 4,
@@ -396,8 +497,8 @@ const styles = StyleSheet.create({
         marginTop: 1,
     },
     iconBtn: {
-        width: 36,
-        height: 36,
+        width: 35,
+        height: 35,
         borderRadius: 12,
         alignItems: 'center',
         justifyContent: 'center',
@@ -407,8 +508,26 @@ const styles = StyleSheet.create({
     },
     listContent: {
         paddingHorizontal: 12,
-        paddingVertical: 14,
+        paddingTop: 10,
+        paddingBottom: 16,
         gap: 10,
+    },
+    sessionNoticeWrap: {
+        alignItems: 'center',
+        marginBottom: 6,
+    },
+    sessionNotice: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        paddingHorizontal: 12,
+        paddingVertical: 5,
+        borderRadius: 999,
+        borderWidth: 1,
+    },
+    sessionNoticeText: {
+        fontSize: 11,
+        fontWeight: '600',
     },
     row: {
         flexDirection: 'row',
@@ -481,24 +600,6 @@ const styles = StyleSheet.create({
     typingText: {
         fontSize: 12.5,
         fontStyle: 'italic',
-    },
-    quickBar: {
-        borderTopWidth: 1,
-        paddingVertical: 8,
-    },
-    quickScroll: {
-        paddingHorizontal: 12,
-        gap: 7,
-    },
-    quickChip: {
-        paddingHorizontal: 12,
-        paddingVertical: 7,
-        borderRadius: 999,
-        borderWidth: 1,
-    },
-    quickChipText: {
-        fontSize: 12,
-        fontWeight: '700',
     },
     composer: {
         flexDirection: 'row',
