@@ -12,7 +12,7 @@ import Portfolio from './src/components/Portfolio';
 import { THEMES, LIGHT_PALETTE, DARK_PALETTE, scale, moderateScale, verticalScale } from './src/styles/theme';
 import SettingsMenu from './src/components/SettingsMenu';
 import PrivacyModal from './src/components/PrivacyModal';
-import CustomSplash from './src/components/CustomSplash';
+import ChristmasSplash from './src/components/ChristmasSplash';
 import UpdateModal from './src/components/UpdateModal';
 import BannerPopup from './src/components/BannerPopup';
 import { useRates } from './src/hooks/useRates';
@@ -149,7 +149,21 @@ export default function App() {
   };
 
   if (!isAppReady) {
-    return <CustomSplash onFinish={onSplashFinish} theme={activeColors} />;
+    return (
+      <>
+        <ChristmasSplash onFinish={onSplashFinish} />
+        <UpdateModal
+          visible={showUpdateModal}
+          isDownloading={isDownloading}
+          downloadProgress={downloadProgress}
+          isUpdatePending={isUpdatePending}
+          progressAnim={progressAnim}
+          activeColors={activeColors}
+          theme={activeColors}
+          onClose={() => setShowUpdateModal(false)}
+        />
+      </>
+    );
   }
 
   if (showPrivacy) {

@@ -75,7 +75,7 @@ const AppHeader = ({
                         La Tasa
                     </Animated.Text>
                     <Text style={{ color: activeColors.secondary, fontSize: scale(10), fontWeight: '700', letterSpacing: 2, textTransform: 'uppercase' }}>
-                        Mercado en Tiempo Real
+                        🎄 Navidad • Tiempo Real
                     </Text>
                 </View>
             </View>
