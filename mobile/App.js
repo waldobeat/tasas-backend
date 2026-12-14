@@ -14,6 +14,7 @@ import BottomNav from './src/components/BottomNav';
 import MarketTab from './src/components/MarketTab';
 import MarketSkeleton from './src/components/MarketSkeleton';
 import ConverterTab from './src/components/ConverterTab';
+import ChatTab from './src/components/ChatTab';
 import ChartsTab from './src/components/ChartsTab';
 import AlertsTab from './src/components/AlertsTab';
 import SettingsMenu from './src/components/SettingsMenu';
@@ -210,6 +211,8 @@ export default function App() {
       onRefresh?.();
       if (type === 'app_update') {
         checkAndFetchOTA(true);
+      } else if (type === 'chat_mention') {
+        setActiveTab('chat');
       } else if (type === 'bcv_usd' || type === 'bcv_eur' || type === 'binance_p2p') {
         setActiveTab('alerts');
       }
@@ -355,73 +358,77 @@ export default function App() {
             theme={currentTheme}
           />
 
-          <ScrollView
-            contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={onRefresh}
-                tintColor={currentTheme.primary}
-                colors={[currentTheme.primary]}
-              />
-            }
-          >
-            {date ? (
-              <Text style={[styles.dateBar, { color: activeColors.secondary }]}>{date}</Text>
-            ) : null}
+          {activeTab === 'chat' ? (
+            <ChatTab activeColors={activeColors} theme={currentTheme} />
+          ) : (
+            <ScrollView
+              contentContainerStyle={styles.scrollContent}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              refreshControl={
+                <RefreshControl
+                  refreshing={refreshing}
+                  onRefresh={onRefresh}
+                  tintColor={currentTheme.primary}
+                  colors={[currentTheme.primary]}
+                />
+              }
+            >
+              {date ? (
+                <Text style={[styles.dateBar, { color: activeColors.secondary }]}>{date}</Text>
+              ) : null}
 
-            {loading && !rates ? (
-              <MarketSkeleton activeColors={activeColors} />
-            ) : (
-              <>
-                {activeTab === 'market' && (
-                  <MarketTab
-                    rates={rates}
-                    history={history}
-                    valueDate={valueDate}
-                    analytics={analytics}
-                    triggeredTarget={triggeredTarget}
-                    activeColors={activeColors}
-                    theme={currentTheme}
-                    onSelectConvert={handleSelectConvert}
-                    onOpenAlerts={() => setActiveTab('alerts')}
-                  />
-                )}
+              {loading && !rates ? (
+                <MarketSkeleton activeColors={activeColors} />
+              ) : (
+                <>
+                  {activeTab === 'market' && (
+                    <MarketTab
+                      rates={rates}
+                      history={history}
+                      valueDate={valueDate}
+                      analytics={analytics}
+                      triggeredTarget={triggeredTarget}
+                      activeColors={activeColors}
+                      theme={currentTheme}
+                      onSelectConvert={handleSelectConvert}
+                      onOpenAlerts={() => setActiveTab('alerts')}
+                    />
+                  )}
 
-                {activeTab === 'converter' && (
-                  <ConverterTab
-                    rates={rates}
-                    selectedKey={converterSelection.key}
-                    initialAmount={converterSelection.amount}
-                    valueDate={valueDate}
-                    activeColors={activeColors}
-                    theme={currentTheme}
-                  />
-                )}
+                  {activeTab === 'converter' && (
+                    <ConverterTab
+                      rates={rates}
+                      selectedKey={converterSelection.key}
+                      initialAmount={converterSelection.amount}
+                      valueDate={valueDate}
+                      activeColors={activeColors}
+                      theme={currentTheme}
+                    />
+                  )}
 
-                {activeTab === 'charts' && (
-                  <ChartsTab history={history} activeColors={activeColors} />
-                )}
+                  {activeTab === 'charts' && (
+                    <ChartsTab history={history} activeColors={activeColors} />
+                  )}
 
-                {activeTab === 'alerts' && (
-                  <AlertsTab
-                    prefs={prefs}
-                    onTogglePref={togglePref}
-                    priceTarget={priceTarget}
-                    onSavePriceTarget={savePriceTarget}
-                    triggeredTarget={triggeredTarget}
-                    alerts={alerts}
-                    onRefreshAlerts={fetchAlerts}
-                    onCheckUpdates={() => checkAndFetchOTA(true)}
-                    activeColors={activeColors}
-                    theme={currentTheme}
-                  />
-                )}
-              </>
-            )}
-          </ScrollView>
+                  {activeTab === 'alerts' && (
+                    <AlertsTab
+                      prefs={prefs}
+                      onTogglePref={togglePref}
+                      priceTarget={priceTarget}
+                      onSavePriceTarget={savePriceTarget}
+                      triggeredTarget={triggeredTarget}
+                      alerts={alerts}
+                      onRefreshAlerts={fetchAlerts}
+                      onCheckUpdates={() => checkAndFetchOTA(true)}
+                      activeColors={activeColors}
+                      theme={currentTheme}
+                    />
+                  )}
+                </>
+              )}
+            </ScrollView>
+          )}
         </SafeAreaView>
 
         <BottomNav

@@ -4,6 +4,7 @@ const path = require('path');
 const { getBCVRate } = require('./bcv');
 const { getBinanceRate } = require('./binance');
 const { broadcastNotification } = require('../utils/pushNotifications');
+const { cleanupExpiredMessages } = require('./chatService');
 
 const HISTORY_FILE = path.join(__dirname, '../history.json');
 let jobsInitialized = false;
@@ -201,14 +202,18 @@ const setupCronJobs = () => {
         await checkAndLogRate(false);
     }, { scheduled: true, timezone });
 
-    // 2. BCV Check: every hour at minute 0
+    // 2. BCV Check: every hour at minute 0 + cleanup expired (>24h) chat messages
     cron.schedule('0 * * * *', async () => {
-        console.log("🕒 Hourly BCV sync triggered...");
-        await checkAndLogRate(true);
+        console.log("🕒 Hourly BCV sync & chat 24h cleanup triggered...");
+        await Promise.all([
+            checkAndLogRate(true),
+            cleanupExpiredMessages()
+        ]);
     }, { scheduled: true, timezone });
 
-    // Initial run (Force both)
+    // Initial run (Force both + chat cleanup)
     checkAndLogRate(true);
+    cleanupExpiredMessages();
 };
 
 module.exports = { setupCronJobs, checkAndLogRate };

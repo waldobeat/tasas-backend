@@ -63,8 +63,52 @@ async function broadcastNotification(title, body, data = {}, options = {}) {
     }
 }
 
+/**
+ * Send a targeted push notification ONLY when someone is @mentioned in the global chat.
+ * Regular chat messages do NOT call this function.
+ */
+async function sendMentionNotification(targetUsernameLower, senderUsername, messageText) {
+    if (!ONESIGNAL_APP_ID || !ONESIGNAL_REST_API_KEY || !targetUsernameLower) {
+        return { skipped: true };
+    }
+
+    const title = `💬 @${senderUsername} te mencionó`;
+    const preview = String(messageText || '').trim().slice(0, 140);
+
+    const payload = {
+        app_id: ONESIGNAL_APP_ID,
+        contents: { en: preview, es: preview },
+        headings: { en: title, es: title },
+        data: {
+            type: 'chat_mention',
+            from: senderUsername,
+            target: targetUsernameLower
+        },
+        priority: 10,
+        android_accent_color: 'FF38BDF8',
+        filters: [
+            { field: 'tag', key: 'chat_user', relation: '=', value: targetUsernameLower }
+        ]
+    };
+
+    try {
+        const response = await axios.post('https://onesignal.com/api/v1/notifications', payload, {
+            headers: {
+                'Authorization': `Basic ${ONESIGNAL_REST_API_KEY}`,
+                'Content-Type': 'application/json'
+            },
+            timeout: 8000
+        });
+        return { id: response.data.id, recipients: response.data.recipients ?? null };
+    } catch (error) {
+        console.warn(`⚠️ Error enviando mención a @${targetUsernameLower}:`, error.message);
+        return { error: error.message };
+    }
+}
+
 module.exports = {
     getSavedTokens,
     saveToken,
-    broadcastNotification
+    broadcastNotification,
+    sendMentionNotification
 };

@@ -427,6 +427,7 @@ async function getAdminStats(days = 30) {
 
 module.exports = {
     initFirebase,
+    getDatabaseInstance: () => initFirebase(),
     trackDownload,
     trackWebVisit,
     trackAppOpen,
