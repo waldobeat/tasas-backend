@@ -36,7 +36,7 @@ const HISTORY_TTL_MS = 24 * 60 * 60 * 1000; // 24 horas por dispositivo
 const createWelcomeMessage = () => ({
     id: `welcome_${Date.now()}`,
     from: 'bot',
-    text: '¡Hola! Soy Manguangua, tu asistente de La Tasa.\n\nPregúntame tasas en vivo, conversiones (ej. "12$ en bolívares") o lleva tus finanzas diciéndome "Debo 26$ en Cashea" o "Debo 25 en Shein y 34 en Krece".',
+    text: '¡Hola! Soy Manguangua, tu asistente de La Tasa.\n\nPregúntame tasas en vivo, conversiones (ej. "12$ en bolívares") o lleva tus finanzas diciéndome "Debo 26$ en Cashea" — ¡o envíame una captura con el botón 📷 de abajo para hacerlo más fácil!',
     ts: Date.now(),
 });
 

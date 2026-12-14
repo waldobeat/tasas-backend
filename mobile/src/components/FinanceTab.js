@@ -466,7 +466,7 @@ const FinanceTab = ({ rates, activeColors, theme, onOpenManguangua, refreshKey =
                     <Image source={MANGUANGUA_AVATAR} style={[styles.emptyAvatar, { borderColor: accent }]} />
                     <Text style={[styles.emptyTitle, { color: textMain }]}>Agrega tus deudas con Manguangua</Text>
                     <Text style={[styles.emptySub, { color: textSub }]}>
-                        Escríbele natural, por ejemplo: "Debo 26$ en Cashea" o "Debo 25 en Shein y 34 en Krece". Él calcula tus cuotas, saca las cuentas y te avisa cuando toque pagar.
+                        Escríbele natural (ej: "Debo 26$ en Cashea") o envíale una captura de pantalla con el botón 📷 para agregar tus cuotas, fechas y retrasos al instante.
                     </Text>
                     <TouchableOpacity
                         activeOpacity={0.85}

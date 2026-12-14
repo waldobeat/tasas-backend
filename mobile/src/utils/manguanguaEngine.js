@@ -344,7 +344,7 @@ function buildFinanceReply(rawQuestion, snapshot, bcvUsd, binanceUsd) {
 
     if (activeDebts.length === 0) {
         return {
-            text: `¡Excelente, ${firstName}! No tienes deudas pendientes registradas ($0,00).\n\nPuedes escribirme directamente aquí para agregar una, por ejemplo:\n• "Debo 26$ en Cashea"\n• "Debo 25 en Shein y 34 en Krece"`,
+            text: `¡Excelente, ${firstName}! No tienes deudas pendientes registradas ($0,00).\n\nPara agregarlas, escríbeme por ejemplo:\n• "Debo 26$ en Cashea"\n• "Debo 25 en Shein y 34 en Krece"\n• 📸 O envíame una captura con el botón de cámara abajo para hacerlo más fácil (se destruye al instante).`,
             action: { label: 'Ir a mis Finanzas', tab: 'finance' },
         };
     }
@@ -504,7 +504,7 @@ export function askManguanguaLocal(rawQuestion, context = {}) {
     // 1. Saludos e identidad
     if (/^(hola|buenas|buenos dias|buenas tardes|buenas noches|hey|que tal|epale|saludos|como estas|quien eres|que eres|que puedes hacer)/.test(q) && q.length < 52) {
         return {
-            text: `¡Épale! Soy Manguangua, tu asistente inteligente de La Tasa.\n\nPregúntame lo que necesites en lenguaje normal:\n• "¿Cuánto son 12$ en bolívares?"\n• "3 x 15$ a BCV" o "5000 bs en dólares"\n• "¿Cómo está Binance?" o "¿Me conviene pagar en bolívares?"\n• "¿Cuánto ha subido el dólar esta semana?"\n• Cualquier duda sobre las funciones de la app.`,
+            text: `¡Épale! Soy Manguangua, tu asistente inteligente de La Tasa.\n\nPregúntame lo que necesites en lenguaje normal:\n• "¿Cuánto son 12$ en bolívares?" o "¿Cómo está Binance?"\n• "Debo 26$ en Cashea" o "Debo 25 en Shein y 34 en Krece"\n• 📸 O envíame una captura de pantalla con el botón de cámara abajo para agregar tus deudas más fácil.`,
         };
     }
 
@@ -742,7 +742,7 @@ export function askManguanguaLocal(rawQuestion, context = {}) {
     }
 
     return {
-        text: `Puedo ayudarte con cualquier cálculo o consulta de La Tasa. Prueba preguntarme:\n• "¿Cuánto son 12$ en bolívares?"\n• "¿Me conviene pagar $50 en bolívares?"\n• "¿Cómo está Binance?"\n• "5000 bs en dólares"\n• "¿Cuánto ha subido el dólar esta semana?"`,
+        text: `Puedo ayudarte con tus tasas y finanzas. Prueba:\n• "¿Cuánto son 12$ en bolívares?" o "¿Cómo está Binance?"\n• "Debo 26$ en Cashea" o "Debo 25 en Shein y 34 en Krece"\n• 📸 O envíame una captura con el botón de cámara abajo para agregar tus deudas al instante.`,
     };
 }
 
