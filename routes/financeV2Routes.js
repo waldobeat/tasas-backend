@@ -7,6 +7,7 @@ const {
     listUserDebts,
     createDebt,
     toggleInstallmentPaid,
+    updateDebtSchedule,
     deleteDebt
 } = require('../services/financeService');
 
@@ -84,6 +85,19 @@ router.post('/debts/:debtId/pay', requireFinanceAuth, async (req, res) => {
     } catch (err) {
         console.error('Error in POST /api/finance-v2/debts/:id/pay:', err);
         res.status(500).json({ ok: false, error: 'Error actualizando cuota.' });
+    }
+});
+
+router.patch('/debts/:debtId/schedule', requireFinanceAuth, async (req, res) => {
+    try {
+        const result = await updateDebtSchedule(req.financeUser.uid, req.params.debtId, req.body || {});
+        if (!result.ok) {
+            return res.status(result.status || 400).json({ ok: false, error: result.error });
+        }
+        res.json(result);
+    } catch (err) {
+        console.error('Error in PATCH /api/finance-v2/debts/:id/schedule:', err);
+        res.status(500).json({ ok: false, error: 'Error actualizando fechas de cuotas.' });
     }
 });
 

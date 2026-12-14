@@ -2,7 +2,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const { getDatabaseInstance } = require('./firebaseStats');
-const { sendMentionNotification } = require('../utils/pushNotifications');
+const { sendFinanceDueNotification } = require('../utils/pushNotifications');
 
 const JWT_SECRET = process.env.JWT_SECRET || process.env.ADMIN_KEY || 'latasa_finance_secret_2026';
 const JWT_EXPIRES = '90d';
@@ -170,11 +170,12 @@ async function loginFinanceUser({ identifier, password, mode }) {
     return { ok: true, token: signToken(publicUser), user: publicUser };
 }
 
-function buildInstallments(totalAmount, count, firstDueDate, intervalDays = 14) {
+function buildInstallments(totalAmount, count, firstDueDate, intervalDays = 14, noDueDate = false) {
     const safeCount = Math.min(Math.max(parseInt(count, 10) || 1, 1), 36);
     const perCuota = Number((totalAmount / safeCount).toFixed(2));
-    const start = firstDueDate ? new Date(`${firstDueDate}T12:00:00Z`) : new Date(Date.now() + intervalDays * 86400000);
-    const baseMs = Number.isFinite(start.getTime()) ? start.getTime() : Date.now() + intervalDays * 86400000;
+    const hasDate = !noDueDate && Boolean(firstDueDate && /^\d{4}-\d{2}-\d{2}$/.test(String(firstDueDate)));
+    const start = hasDate ? new Date(`${firstDueDate}T12:00:00Z`) : null;
+    const baseMs = start && Number.isFinite(start.getTime()) ? start.getTime() : null;
 
     const list = [];
     let accumulated = 0;
@@ -182,11 +183,13 @@ function buildInstallments(totalAmount, count, firstDueDate, intervalDays = 14) 
         const isLast = i === safeCount - 1;
         const amt = isLast ? Number((totalAmount - accumulated).toFixed(2)) : perCuota;
         accumulated += amt;
-        const due = new Date(baseMs + i * intervalDays * 86400000);
+        const dueDate = baseMs !== null
+            ? new Date(baseMs + i * intervalDays * 86400000).toISOString().split('T')[0]
+            : null;
         list.push({
             number: i + 1,
             amount: amt,
-            dueDate: due.toISOString().split('T')[0],
+            dueDate,
             paid: false,
             paidAt: null
         });
@@ -206,18 +209,19 @@ async function listUserDebts(uid) {
 }
 
 async function createDebt(uid, payload = {}) {
-    const provider = String(payload.provider || 'Cashea').trim().slice(0, 32);
+    const provider = String(payload.provider || 'Otro').trim().slice(0, 32);
     const description = String(payload.description || '').trim().slice(0, 80);
     const totalAmount = parseFloat(String(payload.totalAmount || '0').replace(',', '.'));
-    const installmentsCount = Math.min(Math.max(parseInt(payload.installmentsCount || '3', 10) || 1, 1), 36);
+    const installmentsCount = Math.min(Math.max(parseInt(payload.installmentsCount || '1', 10) || 1, 1), 36);
     const intervalDays = Math.min(Math.max(parseInt(payload.intervalDays || '14', 10) || 14, 1), 60);
-    const firstDueDate = payload.firstDueDate ? String(payload.firstDueDate).slice(0, 10) : '';
+    const noDueDate = payload.noDueDate === true || payload.firstDueDate === null || payload.firstDueDate === '';
+    const firstDueDate = !noDueDate && payload.firstDueDate ? String(payload.firstDueDate).slice(0, 10) : null;
 
     if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
         return { ok: false, status: 400, error: 'Ingresa un monto en USD mayor a 0.' };
     }
 
-    const installments = buildInstallments(totalAmount, installmentsCount, firstDueDate, intervalDays);
+    const installments = buildInstallments(totalAmount, installmentsCount, firstDueDate, intervalDays, noDueDate);
     const now = Date.now();
     const db = getDatabaseInstance();
 
@@ -236,6 +240,7 @@ async function createDebt(uid, payload = {}) {
         totalAmount: Number(totalAmount.toFixed(2)),
         installmentsCount,
         intervalDays,
+        hasDueDate: Boolean(firstDueDate),
         installments,
         completed: false,
         createdAt: now,
@@ -308,6 +313,154 @@ async function toggleInstallmentPaid(uid, debtId, installmentNumber) {
     return { ok: true, debt: updated };
 }
 
+async function updateDebtSchedule(uid, debtId, payload = {}) {
+    const db = getDatabaseInstance();
+    let debt = null;
+
+    if (!db) {
+        const list = memDebts.get(uid) || [];
+        debt = list.find((d) => d.id === debtId);
+    } else {
+        const snap = await db.ref(`finance/debts/${uid}/${debtId}`).once('value');
+        debt = snap.val();
+    }
+
+    if (!debt) {
+        return { ok: false, status: 404, error: 'Deuda no encontrada.' };
+    }
+
+    const installmentsCount = Math.min(
+        Math.max(parseInt(payload.installmentsCount || debt.installmentsCount || '1', 10) || 1, 1),
+        36
+    );
+    const intervalDays = Math.min(
+        Math.max(parseInt(payload.intervalDays || debt.intervalDays || '14', 10) || 14, 1),
+        60
+    );
+    const noDueDate = payload.noDueDate === true || payload.firstDueDate === null || payload.firstDueDate === '';
+    const firstDueDate = !noDueDate && payload.firstDueDate ? String(payload.firstDueDate).slice(0, 10) : null;
+
+    const existingList = Array.isArray(debt.installments) ? debt.installments : [];
+    const remainingUsd = existingList.reduce((sum, c) => sum + (c.paid ? 0 : Number(c.amount) || 0), 0) || debt.totalAmount;
+    const newInstallments = buildInstallments(remainingUsd, installmentsCount, firstDueDate, intervalDays, noDueDate);
+
+    const updated = {
+        ...debt,
+        installmentsCount,
+        intervalDays,
+        hasDueDate: Boolean(firstDueDate),
+        installments: newInstallments,
+        completed: false,
+        updatedAt: Date.now()
+    };
+
+    if (!db) {
+        const all = memDebts.get(uid) || [];
+        const idx = all.findIndex((d) => d.id === debtId);
+        if (idx >= 0) all[idx] = updated;
+        memDebts.set(uid, all);
+    } else {
+        await db.ref(`finance/debts/${uid}/${debtId}`).set(updated);
+    }
+
+    return { ok: true, debt: updated };
+}
+
+function getCaracasTodayIso() {
+    try {
+        return new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'America/Caracas',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+        }).format(new Date());
+    } catch {
+        return new Date().toISOString().split('T')[0];
+    }
+}
+
+function diffDaysIso(fromIso, toIso) {
+    const t1 = new Date(`${fromIso}T00:00:00Z`).getTime();
+    const t2 = new Date(`${toIso}T00:00:00Z`).getTime();
+    if (!Number.isFinite(t1) || !Number.isFinite(t2)) return null;
+    return Math.round((t2 - t1) / 86400000);
+}
+
+/**
+ * Revisa todas las deudas activas y envia push de OneSignal cuando una cuota
+ * con fecha programada vence HOY (0 dias) o MANANA (1 dia).
+ * Las deudas/cuotas SIN fecha (dueDate == null) nunca generan notificacion.
+ */
+async function sendDueDateReminders() {
+    const db = getDatabaseInstance();
+    if (!db) return { checked: 0, sent: 0 };
+
+    const todayIso = getCaracasTodayIso();
+    let checked = 0;
+    let sent = 0;
+
+    try {
+        const snap = await db.ref('finance/debts').once('value');
+        const allByUser = snap.val() || {};
+
+        for (const [uid, debtsMap] of Object.entries(allByUser)) {
+            if (!debtsMap || typeof debtsMap !== 'object') continue;
+
+            for (const [debtId, debt] of Object.entries(debtsMap)) {
+                if (!debt || debt.completed) continue;
+                const list = Array.isArray(debt.installments) ? debt.installments : [];
+                let changed = false;
+
+                for (let i = 0; i < list.length; i++) {
+                    const inst = list[i];
+                    // Regla estricta: si no tiene fecha, NO envia notificacion
+                    if (!inst || inst.paid || !inst.dueDate) continue;
+                    checked++;
+
+                    const daysLeft = diffDaysIso(todayIso, inst.dueDate);
+                    if (daysLeft === null || daysLeft < 0 || daysLeft > 1) continue;
+                    if (inst.remindedDate === todayIso) continue;
+
+                    const amtStr = Number(inst.amount || 0).toLocaleString('es-VE', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    });
+                    const whenText = daysLeft === 0 ? 'vence HOY' : 'vence MAÑANA';
+                    const title = daysLeft === 0
+                        ? `⏰ Cuota de ${debt.provider} vence HOY`
+                        : `📅 Recordatorio: ${debt.provider} vence mañana`;
+                    const body = `Tu cuota #${inst.number} de ${debt.provider}${debt.description && debt.description !== debt.provider ? ` (${debt.description})` : ''} por $${amtStr} USD ${whenText} (${inst.dueDate}).`;
+
+                    const res = await sendFinanceDueNotification(uid, title, body, {
+                        debtId,
+                        provider: debt.provider,
+                        installmentNumber: inst.number,
+                        dueDate: inst.dueDate
+                    });
+
+                    if (!res?.error) {
+                        list[i] = { ...inst, remindedDate: todayIso };
+                        changed = true;
+                        sent++;
+                    }
+                }
+
+                if (changed) {
+                    await db.ref(`finance/debts/${uid}/${debtId}/installments`).set(list);
+                }
+            }
+        }
+
+        if (sent > 0) {
+            console.log(`📅 Recordatorios de Finanzas enviados: ${sent} (cuotas revisadas: ${checked})`);
+        }
+    } catch (err) {
+        console.warn('⚠️ Error en sendDueDateReminders:', err.message);
+    }
+
+    return { checked, sent };
+}
+
 async function deleteDebt(uid, debtId) {
     const db = getDatabaseInstance();
     if (!db) {
@@ -326,5 +479,7 @@ module.exports = {
     listUserDebts,
     createDebt,
     toggleInstallmentPaid,
+    updateDebtSchedule,
+    sendDueDateReminders,
     deleteDebt
 };

@@ -6,47 +6,296 @@ const MANGUANGUA_API_URL = 'https://tasas-backend.onrender.com/api/manguangua';
 const FINANCE_API_URL = 'https://tasas-backend.onrender.com/api/finance-v2';
 const FINANCE_SESSION_KEY = 'latasa_finance_session_v1';
 
-const FINANCE_QUERY_REGEX = /\b(finanza|finanzas|cashea|krece|ubii|deuda|deudas|debo|cuota|cuotas|vencimiento|vence|vencen|prestamo|prestamos|tarjeta|tarjetas|mis pagos|mi saldo|cuanto debo|que debo|pendiente|pendientes|gasto|gastos)\b/i;
+const FINANCE_QUERY_REGEX = /\b(finanza|finanzas|cashea|krece|ubii|deuda|deudas|debo|cuota|cuotas|vencimiento|vence|vencen|prestamo|prestamos|tarjeta|tarjetas|mis pagos|mi saldo|cuanto debo|que debo|pendiente|pendientes|gasto|gastos|saca las cuentas|sacar las cuentas|agregaste|anotaste|guardaste|ya pague|pague la cuota|ponle fecha)\b/i;
+const DEBT_ADD_INTENT_REGEX = /\b(debo|agrega|agregame|anota|anotame|registra|registrame|apunta|apuntame|nueva deuda|tengo una deuda|me prestaron|compre en cashea|compre en krece|saque en)\b/i;
+const CURRENCY_STOP_WORDS = new Set([
+    'bs', 'bolivar', 'bolivares', 'ves', 'usd', 'usdt', 'dolar', 'dolares',
+    'euro', 'euros', 'eur', 'bcv', 'binance', 'paralelo', 'p2p', 'efectivo',
+    'cuota', 'cuotas', 'pago', 'pagos', 'dias', 'dia', 'mes', 'meses', 'semanas', 'semana'
+]);
+
+const SPANISH_MONTHS = {
+    enero: 1, ene: 1,
+    febrero: 2, feb: 2,
+    marzo: 3, mar: 3,
+    abril: 4, abr: 4,
+    mayo: 5, may: 5,
+    junio: 6, jun: 6,
+    julio: 7, jul: 7,
+    agosto: 8, ago: 8,
+    septiembre: 9, sep: 9, setiembre: 9,
+    octubre: 10, oct: 10,
+    noviembre: 11, nov: 11,
+    diciembre: 12, dic: 12,
+};
+
+function pad2(n) {
+    return String(n).padStart(2, '0');
+}
+
+function toIsoDate(date) {
+    return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+}
+
+function addDaysFromToday(days) {
+    const d = new Date();
+    d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() + days);
+    return toIsoDate(d);
+}
+
+function capitalizeProvider(raw) {
+    const clean = String(raw || '').trim().replace(/[.,!?;:]+$/g, '').trim();
+    if (!clean) return 'Otro';
+    const low = stripAccents(clean);
+    if (low === 'cashea') return 'Cashea';
+    if (low === 'krece') return 'Krece';
+    if (low === 'ubii') return 'Ubii';
+    if (low === 'shein') return 'Shein';
+    if (low.includes('tarjeta')) return 'Tarjeta';
+    if (low.includes('prestamo')) return 'Préstamo';
+    return clean
+        .split(/\s+/)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+        .join(' ')
+        .slice(0, 32);
+}
+
+function parseScheduleFromText(rawText, providerName = '') {
+    const q = stripAccents(rawText).trim();
+    const noDueDate = /\b(sin\s+fecha|no\s+tiene\s+fecha|no\s+tengo\s+fecha|sin\s+recordatorio|sin\s+aviso|ninguna\s+fecha|no\s+me\s+avises|sin\s+notificacion|no\s+se\s+la\s+fecha|guardar\s+asi)\b/.test(q);
+
+    let installmentsCount = null;
+    const cuotasMatch = q.match(/\b(\d{1,2})\s*(?:cuotas?|pagos?|partes?)\b/);
+    if (cuotasMatch) {
+        installmentsCount = Math.min(Math.max(parseInt(cuotasMatch[1], 10) || 1, 1), 36);
+    } else if (/\b(?:un|una|1)\s*(?:sola\s+)?(?:cuota|pago)\b|\b(?:de\s+contado|un\s+solo\s+pago|todo\s+junto)\b/.test(q)) {
+        installmentsCount = 1;
+    }
+
+    let intervalDays = null;
+    const everyDaysMatch = q.match(/\bcada\s+(\d{1,2})\s*dias?\b/);
+    if (everyDaysMatch) {
+        intervalDays = Math.min(Math.max(parseInt(everyDaysMatch[1], 10) || 14, 1), 60);
+    } else if (/\b(semanal|cada\s+semana)\b/.test(q)) {
+        intervalDays = 7;
+    } else if (/\b(quincenal|cada\s+quincena)\b/.test(q)) {
+        intervalDays = 15;
+    } else if (/\b(mensual|cada\s+mes)\b/.test(q)) {
+        intervalDays = 30;
+    } else {
+        const lowProv = stripAccents(providerName);
+        intervalDays = (lowProv === 'cashea' || lowProv === 'krece') ? 14 : 30;
+    }
+
+    let firstDueDate = null;
+    if (!noDueDate) {
+        const now = new Date();
+        now.setHours(12, 0, 0, 0);
+
+        const isoMatch = q.match(/\b(20\d{2})-(\d{1,2})-(\d{1,2})\b/);
+        const dmyMatch = q.match(/\b(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](20\d{2}|\d{2}))?\b/);
+        const wordMonthMatch = q.match(/\b(\d{1,2})\s*(?:de\s+)?(enero|ene|febrero|feb|marzo|mar|abril|abr|mayo|may|junio|jun|julio|jul|agosto|ago|septiembre|sep|setiembre|octubre|oct|noviembre|nov|diciembre|dic)\b/);
+        const inDaysMatch = q.match(/\ben\s+(\d{1,2})\s*dias?\b/);
+        const inWeeksMatch = q.match(/\ben\s+(\d{1,2})\s*semanas?\b/);
+        const inMonthsMatch = q.match(/\ben\s+(\d{1,2})\s*mes(?:es)?\b/);
+        const dayOnlyMatch = q.match(/\b(?:para\s+el|el|dia)\s+(\d{1,2})\b/);
+
+        if (isoMatch) {
+            firstDueDate = `${isoMatch[1]}-${pad2(isoMatch[2])}-${pad2(isoMatch[3])}`;
+        } else if (dmyMatch) {
+            const day = parseInt(dmyMatch[1], 10);
+            const month = parseInt(dmyMatch[2], 10);
+            let year = now.getFullYear();
+            if (dmyMatch[3]) {
+                year = dmyMatch[3].length === 2 ? 2000 + parseInt(dmyMatch[3], 10) : parseInt(dmyMatch[3], 10);
+            } else {
+                const candidate = new Date(year, month - 1, day, 12);
+                if (candidate.getTime() < now.getTime() - 2 * 86400000) year += 1;
+            }
+            if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+                firstDueDate = `${year}-${pad2(month)}-${pad2(day)}`;
+            }
+        } else if (wordMonthMatch) {
+            const day = parseInt(wordMonthMatch[1], 10);
+            const month = SPANISH_MONTHS[wordMonthMatch[2]];
+            let year = now.getFullYear();
+            const candidate = new Date(year, month - 1, day, 12);
+            if (candidate.getTime() < now.getTime() - 2 * 86400000) year += 1;
+            if (month && day >= 1 && day <= 31) {
+                firstDueDate = `${year}-${pad2(month)}-${pad2(day)}`;
+            }
+        } else if (/\bpasado\s+manana\b/.test(q)) {
+            firstDueDate = addDaysFromToday(2);
+        } else if (/\bmanana\b/.test(q)) {
+            firstDueDate = addDaysFromToday(1);
+        } else if (/\bhoy\b/.test(q)) {
+            firstDueDate = addDaysFromToday(0);
+        } else if (inDaysMatch) {
+            firstDueDate = addDaysFromToday(parseInt(inDaysMatch[1], 10));
+        } else if (inWeeksMatch) {
+            firstDueDate = addDaysFromToday(parseInt(inWeeksMatch[1], 10) * 7);
+        } else if (inMonthsMatch) {
+            firstDueDate = addDaysFromToday(parseInt(inMonthsMatch[1], 10) * 30);
+        } else if (dayOnlyMatch) {
+            const day = parseInt(dayOnlyMatch[1], 10);
+            if (day >= 1 && day <= 31) {
+                let year = now.getFullYear();
+                let month = now.getMonth() + 1;
+                if (day < now.getDate()) {
+                    month += 1;
+                    if (month > 12) { month = 1; year += 1; }
+                }
+                firstDueDate = `${year}-${pad2(month)}-${pad2(day)}`;
+            }
+        }
+    }
+
+    return { installmentsCount, intervalDays, firstDueDate, noDueDate };
+}
+
+function extractDebtItemsFromText(rawText) {
+    const q = stripAccents(rawText).trim();
+    if (!DEBT_ADD_INTENT_REGEX.test(q)) return [];
+
+    // Limpiar clausulas de horario/cuotas para no ensuciar nombres de proveedores
+    const cleaned = q
+        .replace(/\b(?:en\s+)?\d{1,2}\s*(?:cuotas?|pagos?)\b/g, ' ')
+        .replace(/\b(?:para\s+el|el\s+dia|dia)\s+\d{1,2}(?:[\/\-]\d{1,2}(?:[\/\-]\d{2,4})?|\s+de\s+[a-z]+)?\b/g, ' ')
+        .replace(/\b(?:sin\s+fecha|no\s+tiene\s+fecha|sin\s+aviso|sin\s+recordatorio|cada\s+\d+\s*dias?|quincenal|mensual|semanal)\b/g, ' ');
+
+    const items = [];
+    const pairRegex = /(?:\$|usd)?\s*(\d+(?:[.,]\d+)?)\s*(?:\$|usd|dolares|dolar|usdt)?\s+(?:en|a|con|de)\s+([a-z][a-z0-9\s]{0,26}?)(?=(?:\s+(?:y|e)\s+(?:debo\s+)?(?:\$|usd)?\d|\s*[,;]|\s+(?:debo\s+)?(?:\$|usd)?\d+\s*(?:\$|usd|dolares|dolar|usdt)?\s+(?:en|a|con|de)\b|\s*$))/gi;
+
+    let match;
+    while ((match = pairRegex.exec(cleaned)) !== null) {
+        const amountUsd = parseAmount(match[1]);
+        const rawProv = String(match[2] || '')
+            .replace(/\b(el|la|los|las|mi|mis|un|una)\s+/g, '')
+            .trim();
+        const firstWord = rawProv.split(/\s+/)[0] || '';
+        if (
+            Number.isFinite(amountUsd) &&
+            amountUsd > 0 &&
+            rawProv.length >= 2 &&
+            !CURRENCY_STOP_WORDS.has(firstWord) &&
+            !CURRENCY_STOP_WORDS.has(rawProv)
+        ) {
+            items.push({
+                amountUsd: Number(amountUsd.toFixed(2)),
+                provider: capitalizeProvider(rawProv),
+            });
+        }
+    }
+    return items;
+}
 
 export function isFinanceQuestion(rawQuestion) {
     const q = stripAccents(rawQuestion).trim();
-    return FINANCE_QUERY_REGEX.test(q);
+    return FINANCE_QUERY_REGEX.test(q) || DEBT_ADD_INTENT_REGEX.test(q);
+}
+
+async function getFinanceSession() {
+    try {
+        const raw = await AsyncStorage.getItem(FINANCE_SESSION_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed?.token || !parsed?.user) return null;
+        return parsed;
+    } catch {
+        return null;
+    }
 }
 
 async function fetchFinanceSnapshot() {
+    const session = await getFinanceSession();
+    if (!session) return { loggedIn: false, token: null, user: null, debts: [] };
     try {
-        const raw = await AsyncStorage.getItem(FINANCE_SESSION_KEY);
-        if (!raw) return { loggedIn: false, user: null, debts: [] };
-        const session = JSON.parse(raw);
-        if (!session?.token || !session?.user) {
-            return { loggedIn: false, user: null, debts: [] };
+        const res = await axios.get(`${FINANCE_API_URL}/debts`, {
+            headers: { Authorization: `Bearer ${session.token}` },
+            timeout: 6000,
+        });
+        return {
+            loggedIn: true,
+            token: session.token,
+            user: session.user,
+            debts: Array.isArray(res.data?.debts) ? res.data.debts : [],
+        };
+    } catch (err) {
+        if (err?.response?.status === 401) {
+            await AsyncStorage.removeItem(FINANCE_SESSION_KEY).catch(() => {});
+            return { loggedIn: false, token: null, user: null, debts: [] };
         }
-        try {
-            const res = await axios.get(`${FINANCE_API_URL}/debts`, {
-                headers: { Authorization: `Bearer ${session.token}` },
-                timeout: 5000,
-            });
-            return {
-                loggedIn: true,
-                user: session.user,
-                debts: Array.isArray(res.data?.debts) ? res.data.debts : [],
-            };
-        } catch (err) {
-            if (err?.response?.status === 401) {
-                await AsyncStorage.removeItem(FINANCE_SESSION_KEY).catch(() => {});
-                return { loggedIn: false, user: null, debts: [] };
-            }
-            return { loggedIn: true, user: session.user, debts: null };
-        }
-    } catch {
-        return { loggedIn: false, user: null, debts: [] };
+        return { loggedIn: true, token: session.token, user: session.user, debts: null };
     }
+}
+
+async function apiCreateDebt(token, payload) {
+    const res = await axios.post(`${FINANCE_API_URL}/debts`, payload, {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 8000,
+    });
+    return res.data?.debt || null;
+}
+
+async function apiPayNextDebt(token, debtId) {
+    const res = await axios.post(`${FINANCE_API_URL}/debts/${debtId}/pay`, {}, {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 8000,
+    });
+    return res.data?.debt || null;
+}
+
+async function apiUpdateDebtSchedule(token, debtId, payload) {
+    const res = await axios.patch(`${FINANCE_API_URL}/debts/${debtId}/schedule`, payload, {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 8000,
+    });
+    return res.data?.debt || null;
+}
+
+function summarizeDebtsTotals(debts = [], bcvUsd = 0, binanceUsd = 0) {
+    const activeDebts = (debts || []).filter((d) => d && !d.completed);
+    let totalPendingUsd = 0;
+    let nextDue = null;
+    const detailLines = [];
+
+    for (const debt of activeDebts) {
+        const list = Array.isArray(debt.installments) ? debt.installments : [];
+        const pendingInsts = list.filter((i) => !i.paid);
+        const debtRem = pendingInsts.reduce((acc, i) => acc + (Number(i.amount ?? i.amountUsd ?? 0)), 0);
+        totalPendingUsd += debtRem;
+
+        const withDate = pendingInsts
+            .filter((i) => Boolean(i.dueDate))
+            .sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)));
+        const nextInst = withDate[0];
+        if (nextInst && (!nextDue || String(nextInst.dueDate) < String(nextDue.dueDate))) {
+            nextDue = {
+                provider: debt.provider,
+                description: debt.description,
+                amount: Number(nextInst.amount ?? nextInst.amountUsd ?? 0),
+                dueDate: nextInst.dueDate,
+            };
+        }
+
+        const dateTag = nextInst ? ` · próx. ${nextInst.dueDate}` : ' · sin fecha';
+        detailLines.push(
+            `• ${debt.provider}: $${formatNumber(debtRem)} (${pendingInsts.length} cuota${pendingInsts.length === 1 ? '' : 's'}${dateTag})`
+        );
+    }
+
+    const totalLines = [`Total acumulado: $${formatNumber(totalPendingUsd)} USD`];
+    if (bcvUsd > 0) totalLines.push(`• A tasa BCV: ${formatNumber(totalPendingUsd * bcvUsd)} Bs`);
+    if (binanceUsd > 0) totalLines.push(`• A Binance P2P: ${formatNumber(totalPendingUsd * binanceUsd)} Bs`);
+
+    return { activeDebts, totalPendingUsd, nextDue, detailLines, totalLines };
 }
 
 function buildFinanceReply(rawQuestion, snapshot, bcvUsd, binanceUsd) {
     if (!snapshot?.loggedIn) {
         return {
-            text: 'Para consultar tus finanzas, deudas o cuotas (Cashea, Krece, Ubii, tarjetas y préstamos), primero debes iniciar sesión o registrarte.\n\nSolo el panel de Finanzas requiere cuenta; todo lo demás en La Tasa funciona sin registro. Toca el botón para entrar ahora:',
+            text: 'Para consultar o registrar tus finanzas, deudas o cuotas (Cashea, Krece, Ubii, Shein, tarjetas o préstamos), primero debes iniciar sesión o registrarte.\n\nSolo el panel de Finanzas requiere cuenta; todo lo demás en La Tasa funciona sin registro. Toca el botón para entrar ahora:',
             action: { label: 'Iniciar sesión en Finanzas', tab: 'finance' },
             skipAi: true,
         };
@@ -61,55 +310,27 @@ function buildFinanceReply(rawQuestion, snapshot, bcvUsd, binanceUsd) {
     }
 
     const q = stripAccents(rawQuestion);
-    const activeDebts = (snapshot.debts || []).filter((d) => d && d.status !== 'paid');
-    const providerMatch = ['cashea', 'krece', 'ubii', 'tarjeta', 'prestamo'].find((p) => q.includes(p));
-    const filteredDebts = providerMatch
-        ? activeDebts.filter((d) => stripAccents(d.provider || '').includes(providerMatch))
-        : activeDebts;
+    const activeDebts = (snapshot.debts || []).filter((d) => d && !d.completed);
 
     if (activeDebts.length === 0) {
         return {
-            text: `¡Excelente, ${firstName}! No tienes deudas ni cuotas pendientes registradas ($0,00).\n\nPuedes agregar tus cuotas de Cashea, Krece, Ubii, tarjetas o préstamos en tu panel de Finanzas:`,
+            text: `¡Excelente, ${firstName}! No tienes deudas pendientes registradas ($0,00).\n\nPuedes escribirme directamente aquí para agregar una, por ejemplo:\n• "Debo 26$ en Cashea"\n• "Debo 25 en Shein y 34 en Krece"`,
             action: { label: 'Ir a mis Finanzas', tab: 'finance' },
         };
     }
 
-    if (providerMatch && filteredDebts.length === 0) {
-        return {
-            text: `${firstName}, no tienes deudas pendientes con ${providerMatch.toUpperCase()} en este momento.\n\nEn total tienes ${activeDebts.length} deuda(s) activa(s) en tu panel de Finanzas:`,
-            action: { label: 'Ver mis Finanzas', tab: 'finance' },
-        };
-    }
+    // Si menciona un proveedor especifico que existe en sus deudas
+    const matchedDebtProv = activeDebts.find((d) => q.includes(stripAccents(d.provider || '')));
+    const filtered = matchedDebtProv
+        ? activeDebts.filter((d) => stripAccents(d.provider || '') === stripAccents(matchedDebtProv.provider || ''))
+        : activeDebts;
 
-    let totalPendingUsd = 0;
-    let nextDue = null;
-    const detailLines = [];
-
-    for (const debt of filteredDebts) {
-        const pendingInsts = (debt.installments || []).filter((i) => !i.paid);
-        const debtRem = pendingInsts.reduce((acc, i) => acc + (Number(i.amountUsd) || 0), 0);
-        totalPendingUsd += debtRem;
-
-        const sorted = [...pendingInsts].sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)));
-        const nextInst = sorted[0];
-        if (nextInst && (!nextDue || String(nextInst.dueDate) < String(nextDue.dueDate))) {
-            nextDue = {
-                provider: debt.provider,
-                description: debt.description,
-                amountUsd: Number(nextInst.amountUsd) || 0,
-                dueDate: nextInst.dueDate,
-            };
-        }
-
-        detailLines.push(
-            `• ${debt.provider}${debt.description ? ` (${debt.description})` : ''}: $${formatNumber(debtRem)} (${pendingInsts.length} cuota${pendingInsts.length === 1 ? '' : 's'})`
-        );
-    }
+    const { totalPendingUsd, nextDue, detailLines } = summarizeDebtsTotals(filtered, bcvUsd, binanceUsd);
 
     const lines = [
-        providerMatch
-            ? `Resumen de tus deudas en ${providerMatch.toUpperCase()}, ${firstName}:`
-            : `Resumen de tus Finanzas, ${firstName}:`,
+        matchedDebtProv
+            ? `Resumen de ${matchedDebtProv.provider}, ${firstName}:`
+            : `Tus cuentas al día, ${firstName}:`,
         `Total pendiente: $${formatNumber(totalPendingUsd)} USD`,
     ];
     if (bcvUsd > 0) lines.push(`• A tasa BCV: ${formatNumber(totalPendingUsd * bcvUsd)} Bs`);
@@ -117,14 +338,14 @@ function buildFinanceReply(rawQuestion, snapshot, bcvUsd, binanceUsd) {
 
     if (nextDue) {
         lines.push(
-            `\nPróxima cuota: ${nextDue.provider} · $${formatNumber(nextDue.amountUsd)} (vence ${nextDue.dueDate})`
+            `\nPróximo vencimiento: ${nextDue.provider} · $${formatNumber(nextDue.amount)} (${nextDue.dueDate})`
         );
     }
 
     lines.push('\nDetalle:');
-    lines.push(...detailLines.slice(0, 4));
-    if (detailLines.length > 4) {
-        lines.push(`...y ${detailLines.length - 4} deuda(s) más.`);
+    lines.push(...detailLines.slice(0, 6));
+    if (detailLines.length > 6) {
+        lines.push(`...y ${detailLines.length - 6} deuda(s) más.`);
     }
 
     return {
@@ -511,7 +732,308 @@ export async function askManguanguaSmart(rawQuestion, context = {}, recentMessag
         ? { diffBs: binanceUsd - bcvUsd, percentage: ((binanceUsd - bcvUsd) / bcvUsd) * 100 }
         : null);
 
-    // Si pregunta sobre finanzas/deudas/cuotas, verificar primero si esta logueado en Finanzas
+    const memory = context?.memory || {};
+    const qClean = stripAccents(rawQuestion).trim();
+    const activePending = memory?.pendingDebt && (Date.now() - (memory.pendingDebt.createdAt || 0) < 15 * 60 * 1000)
+        ? memory.pendingDebt
+        : null;
+
+    // A) Continuacion de una deuda en proceso (esperando cuotas y/o fecha)
+    if (activePending) {
+        if (/^(cancelar|cancela|no|olvidalo|dejalo|salir)$/.test(qClean)) {
+            return {
+                text: `Listo, cancelé el registro de ${activePending.provider} ($${formatNumber(activePending.amountUsd)}).`,
+                nextMemory: { pendingDebt: null },
+                engine: 'local-finance-cancel',
+            };
+        }
+
+        const sched = parseScheduleFromText(rawQuestion, activePending.provider);
+        // Si el usuario solo escribio un numero (ej: "3"), interpretarlo como cuotas si aun no tiene cuotas
+        let inferredCuotas = sched.installmentsCount;
+        if (!inferredCuotas && !activePending.installmentsCount && /^\d{1,2}$/.test(qClean)) {
+            inferredCuotas = Math.min(Math.max(parseInt(qClean, 10) || 1, 1), 36);
+        }
+
+        const nextCuotas = inferredCuotas || activePending.installmentsCount || null;
+        const nextInterval = sched.intervalDays || activePending.intervalDays || 14;
+        const hasDateAnswer = Boolean(sched.firstDueDate) || sched.noDueDate;
+
+        // Si el usuario dio cuotas pero aun no dijo fecha ni "sin fecha", preguntar solo la fecha
+        if (nextCuotas && !hasDateAnswer) {
+            return {
+                text: `Anotado: ${nextCuotas} cuota${nextCuotas === 1 ? '' : 's'} para ${activePending.provider} ($${formatNumber(activePending.amountUsd)}).\n\n¿Para qué fecha toca la primera cuota? (Ej: "28/12", "en 14 días", "mañana" o escribe "sin fecha" si no quieres notificación).`,
+                nextMemory: {
+                    pendingDebt: {
+                        ...activePending,
+                        installmentsCount: nextCuotas,
+                        intervalDays: nextInterval,
+                    },
+                },
+                engine: 'local-finance-ask-date',
+            };
+        }
+
+        // Si ya tenemos fecha o "sin fecha", guardamos la deuda en Firebase!
+        if (hasDateAnswer) {
+            const snapshot = await fetchFinanceSnapshot();
+            if (!snapshot.loggedIn || !snapshot.token) {
+                return {
+                    text: 'Tu sesión de Finanzas expiró. Inicia sesión de nuevo para guardar esta deuda:',
+                    action: { label: 'Iniciar sesión en Finanzas', tab: 'finance' },
+                    nextMemory: { pendingDebt: null },
+                    engine: 'local-finance-gate',
+                };
+            }
+
+            const finalCuotas = nextCuotas || 1;
+            try {
+                const created = await apiCreateDebt(snapshot.token, {
+                    provider: activePending.provider,
+                    description: activePending.provider,
+                    totalAmount: activePending.amountUsd,
+                    installmentsCount: finalCuotas,
+                    intervalDays: nextInterval,
+                    firstDueDate: sched.noDueDate ? null : sched.firstDueDate,
+                    noDueDate: sched.noDueDate,
+                });
+
+                const refreshed = await fetchFinanceSnapshot();
+                const totals = summarizeDebtsTotals(refreshed.debts || [], bcvUsd, binanceUsd);
+                const instList = Array.isArray(created?.installments) ? created.installments : [];
+                const datesPreview = instList
+                    .filter((i) => i.dueDate)
+                    .slice(0, 4)
+                    .map((i) => `• Cuota #${i.number}: $${formatNumber(i.amount)} (${i.dueDate})`);
+
+                const lines = [
+                    `✅ ¡Deuda guardada en Finanzas!`,
+                    `• ${activePending.provider}: $${formatNumber(activePending.amountUsd)} USD en ${finalCuotas} cuota${finalCuotas === 1 ? '' : 's'}`,
+                ];
+                if (datesPreview.length > 0) {
+                    lines.push(...datesPreview);
+                    lines.push('🔔 Te enviaré notificación push cuando se acerque cada fecha.');
+                } else {
+                    lines.push('🔕 Guardada sin fecha (no enviará notificaciones).');
+                }
+                lines.push('');
+                lines.push(...totals.totalLines);
+
+                return {
+                    text: lines.join('\n'),
+                    action: { label: 'Ver mis Finanzas', tab: 'finance' },
+                    nextMemory: { pendingDebt: null },
+                    engine: 'local-finance-created',
+                };
+            } catch (err) {
+                return {
+                    text: `No pude guardar la deuda en este momento (${err?.response?.data?.error || 'sin conexión'}). Intenta de nuevo o agrégala en Finanzas:`,
+                    action: { label: 'Abrir Finanzas', tab: 'finance' },
+                    nextMemory: { pendingDebt: null },
+                    engine: 'local-finance-error',
+                };
+            }
+        }
+    }
+
+    // B) Detectar solicitud de agregar 1 o varias deudas (ej. "debo 26$ en cashea", "debo 25 en shein y 34 en cashea")
+    const extractedDebts = extractDebtItemsFromText(rawQuestion);
+    if (extractedDebts.length > 0) {
+        const snapshot = await fetchFinanceSnapshot();
+        if (!snapshot.loggedIn || !snapshot.token) {
+            return {
+                text: 'Para agregar y llevar el control de tus deudas (Cashea, Krece, Ubii, Shein, etc.), primero debes iniciar sesión o registrarte en Finanzas.\n\nSolo Finanzas requiere cuenta; el resto de la app sigue libre. Toca abajo para entrar:',
+                action: { label: 'Iniciar sesión en Finanzas', tab: 'finance' },
+                engine: 'local-finance-gate',
+            };
+        }
+
+        // Caso 1: Varias deudas en un mismo mensaje -> las guardamos todas de inmediato y sacamos las cuentas
+        if (extractedDebts.length > 1) {
+            const sched = parseScheduleFromText(rawQuestion, '');
+            const savedList = [];
+            let batchSum = 0;
+
+            for (const item of extractedDebts) {
+                try {
+                    const created = await apiCreateDebt(snapshot.token, {
+                        provider: item.provider,
+                        description: item.provider,
+                        totalAmount: item.amountUsd,
+                        installmentsCount: sched.installmentsCount || 1,
+                        intervalDays: sched.intervalDays || 14,
+                        firstDueDate: sched.firstDueDate || null,
+                        noDueDate: !sched.firstDueDate,
+                    });
+                    if (created) {
+                        savedList.push(item);
+                        batchSum += item.amountUsd;
+                    }
+                } catch {}
+            }
+
+            if (savedList.length === 0) {
+                return {
+                    text: 'No pude guardar esas deudas por un error de conexión. Intenta de nuevo en unos segundos.',
+                    action: { label: 'Abrir Finanzas', tab: 'finance' },
+                    engine: 'local-finance-error',
+                };
+            }
+
+            const refreshed = await fetchFinanceSnapshot();
+            const totals = summarizeDebtsTotals(refreshed.debts || [], bcvUsd, binanceUsd);
+
+            const lines = [
+                `✅ Agregué ${savedList.length} deudas a tus Finanzas:`,
+                ...savedList.map((d) => `• ${d.provider}: $${formatNumber(d.amountUsd)} USD`),
+                `Subtotal agregado: $${formatNumber(batchSum)} USD`,
+                '',
+                ...totals.totalLines,
+                '',
+                sched.firstDueDate
+                    ? `🔔 Recordatorio activado para ${sched.firstDueDate}.`
+                    : '🔕 Guardadas sin fecha (sin notificaciones). Si quieres activar aviso en alguna, dime por ejemplo: "ponle 3 cuotas el 28/12 a Cashea".',
+            ];
+
+            return {
+                text: lines.join('\n'),
+                action: { label: 'Ver mis Finanzas', tab: 'finance' },
+                engine: 'local-finance-batch',
+            };
+        }
+
+        // Caso 2: Una sola deuda -> si ya trae fecha o "sin fecha" la guardamos directo; si no, preguntamos cuotas y fecha!
+        const single = extractedDebts[0];
+        const sched = parseScheduleFromText(rawQuestion, single.provider);
+        const hasDateAnswer = Boolean(sched.firstDueDate) || sched.noDueDate;
+
+        if (!hasDateAnswer) {
+            return {
+                text: `¡Perfecto! Voy a agregar $${formatNumber(single.amountUsd)} USD en ${single.provider}.\n\nDime para guardarla:\n• ¿En cuántas cuotas es? (ej: 3 cuotas o 1 pago)\n• ¿Para qué fecha tienes la primera cuota? (ej: 28/12, en 14 días, o escribe "sin fecha" si no quieres notificación).`,
+                nextMemory: {
+                    pendingDebt: {
+                        provider: single.provider,
+                        amountUsd: single.amountUsd,
+                        installmentsCount: sched.installmentsCount || null,
+                        intervalDays: sched.intervalDays || 14,
+                        createdAt: Date.now(),
+                    },
+                },
+                engine: 'local-finance-ask-details',
+            };
+        }
+
+        const finalCuotas = sched.installmentsCount || 1;
+        try {
+            const created = await apiCreateDebt(snapshot.token, {
+                provider: single.provider,
+                description: single.provider,
+                totalAmount: single.amountUsd,
+                installmentsCount: finalCuotas,
+                intervalDays: sched.intervalDays || 14,
+                firstDueDate: sched.noDueDate ? null : sched.firstDueDate,
+                noDueDate: sched.noDueDate,
+            });
+
+            const refreshed = await fetchFinanceSnapshot();
+            const totals = summarizeDebtsTotals(refreshed.debts || [], bcvUsd, binanceUsd);
+            const instList = Array.isArray(created?.installments) ? created.installments : [];
+            const datesPreview = instList
+                .filter((i) => i.dueDate)
+                .slice(0, 4)
+                .map((i) => `• Cuota #${i.number}: $${formatNumber(i.amount)} (${i.dueDate})`);
+
+            const lines = [
+                `✅ ¡Listo! Agregué $${formatNumber(single.amountUsd)} USD en ${single.provider} (${finalCuotas} cuota${finalCuotas === 1 ? '' : 's'}).`,
+            ];
+            if (datesPreview.length > 0) {
+                lines.push(...datesPreview);
+                lines.push('🔔 Te avisaré por notificación cuando se acerque cada fecha.');
+            } else {
+                lines.push('🔕 Guardada sin fecha (no enviará notificaciones).');
+            }
+            lines.push('');
+            lines.push(...totals.totalLines);
+
+            return {
+                text: lines.join('\n'),
+                action: { label: 'Ver mis Finanzas', tab: 'finance' },
+                engine: 'local-finance-created',
+            };
+        } catch (err) {
+            return {
+                text: `No pude guardar la deuda (${err?.response?.data?.error || 'error de conexión'}).`,
+                action: { label: 'Abrir Finanzas', tab: 'finance' },
+                engine: 'local-finance-error',
+            };
+        }
+    }
+
+    // C) Actualizar fecha/cuotas de una deuda existente (ej: "ponle 3 cuotas el 28/12 a cashea")
+    if (/\b(ponle|ponerle|cambiar|actualiza|actualizar|agrega|agregar)\b.*\b(fecha|cuota|cuotas|recordatorio)\b/.test(qClean)) {
+        const snapshot = await fetchFinanceSnapshot();
+        if (!snapshot.loggedIn || !snapshot.token) {
+            return {
+                text: 'Primero inicia sesión en Finanzas para actualizar las fechas de tus deudas:',
+                action: { label: 'Iniciar sesión en Finanzas', tab: 'finance' },
+                engine: 'local-finance-gate',
+            };
+        }
+        const activeDebts = (snapshot.debts || []).filter((d) => d && !d.completed);
+        const target = activeDebts.find((d) => qClean.includes(stripAccents(d.provider || '')));
+        if (target) {
+            const sched = parseScheduleFromText(rawQuestion, target.provider);
+            if (sched.firstDueDate || sched.noDueDate) {
+                try {
+                    const updated = await apiUpdateDebtSchedule(snapshot.token, target.id, {
+                        installmentsCount: sched.installmentsCount || target.installmentsCount || 1,
+                        intervalDays: sched.intervalDays || target.intervalDays || 14,
+                        firstDueDate: sched.noDueDate ? null : sched.firstDueDate,
+                        noDueDate: sched.noDueDate,
+                    });
+                    const nextDate = (updated?.installments || []).find((i) => !i.paid)?.dueDate;
+                    return {
+                        text: nextDate
+                            ? `✅ Actualicé ${target.provider} a ${updated.installmentsCount} cuota(s). Próxima fecha: ${nextDate}.\n🔔 Te avisaré cuando se acerque el vencimiento.`
+                            : `✅ Actualicé ${target.provider} sin fecha (notificaciones desactivadas).`,
+                        action: { label: 'Ver mis Finanzas', tab: 'finance' },
+                        engine: 'local-finance-updated',
+                    };
+                } catch {}
+            }
+        }
+    }
+
+    // D) Marcar cuota pagada desde el chat (ej: "ya pague cashea", "pague cuota de krece")
+    if (/\b(ya\s+pague|pague\s+la\s+cuota|pague\s+cuota|pague\s+en|pague\s+a|marcar\s+pagada)\b/.test(qClean)) {
+        const snapshot = await fetchFinanceSnapshot();
+        if (!snapshot.loggedIn || !snapshot.token) {
+            return {
+                text: 'Primero inicia sesión en Finanzas para registrar pagos:',
+                action: { label: 'Iniciar sesión en Finanzas', tab: 'finance' },
+                engine: 'local-finance-gate',
+            };
+        }
+        const activeDebts = (snapshot.debts || []).filter((d) => d && !d.completed);
+        const target = activeDebts.find((d) => qClean.includes(stripAccents(d.provider || '')));
+        if (target) {
+            try {
+                const updated = await apiPayNextDebt(snapshot.token, target.id);
+                const refreshed = await fetchFinanceSnapshot();
+                const totals = summarizeDebtsTotals(refreshed.debts || [], bcvUsd, binanceUsd);
+                const statusMsg = updated?.completed
+                    ? `🎉 ¡Deuda de ${target.provider} completamente pagada!`
+                    : `✅ Cuota de ${target.provider} marcada como pagada.`;
+                return {
+                    text: `${statusMsg}\n\n${totals.totalLines.join('\n')}`,
+                    action: { label: 'Ver mis Finanzas', tab: 'finance' },
+                    engine: 'local-finance-paid',
+                };
+            } catch {}
+        }
+    }
+
+    // E) Si pregunta sobre finanzas/deudas/cuotas ("cuanto debo", "saca las cuentas", "agregaste?")
     let financeSummaryText = '';
     let financeLoggedIn = null;
     if (isFinanceQuestion(rawQuestion)) {
@@ -526,39 +1048,6 @@ export async function askManguanguaSmart(rawQuestion, context = {}, recentMessag
             };
         }
         financeSummaryText = financeReply.summaryText || '';
-        // Si no hay IA en servidor o falla, devolvemos el resumen exacto con boton directo
-        try {
-            const res = await axios.post(
-                MANGUANGUA_API_URL,
-                {
-                    message: rawQuestion,
-                    history: recentMessages.slice(-6).map((m) => ({ from: m.from, text: m.text })),
-                    context: {
-                        bcvUsd,
-                        bcvEur,
-                        binanceUsd,
-                        binMin,
-                        binMax,
-                        spreadPct: spread?.percentage ?? null,
-                        spreadBs: spread?.diffBs ?? null,
-                        valueDate,
-                        trendSummary: buildTrendSummary(history),
-                        financeLoggedIn: true,
-                        financeSummary: financeSummaryText,
-                    },
-                },
-                { timeout: 6500 }
-            );
-            if (res.data?.ok && res.data?.reply) {
-                return {
-                    text: res.data.reply,
-                    action: financeReply.action,
-                    engine: 'ai',
-                };
-            }
-        } catch {
-            // Fallback al resumen exacto local
-        }
         return {
             text: financeReply.text,
             action: financeReply.action,

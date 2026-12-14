@@ -278,7 +278,7 @@ const FinanceTab = ({ rates, activeColors, theme }) => {
             for (const c of list) {
                 if (!c.paid) {
                     pendingUsd += Number(c.amount) || 0;
-                    if (!nextDue || (c.dueDate && c.dueDate < nextDue.dueDate)) {
+                    if (c.dueDate && (!nextDue || c.dueDate < nextDue.dueDate)) {
                         nextDue = {
                             provider: d.provider,
                             description: d.description,
@@ -564,7 +564,7 @@ const FinanceTab = ({ rates, activeColors, theme }) => {
                             {nextCuota && (
                                 <View style={styles.debtFooter}>
                                     <Text style={[styles.cuotaInfo, { color: textSub }]}>
-                                        Cuota #{nextCuota.number}: <Text style={{ color: textMain, fontWeight: '700' }}>${formatNumber(nextCuota.amount)}</Text> · {nextCuota.dueDate}
+                                        Cuota #{nextCuota.number}: <Text style={{ color: textMain, fontWeight: '700' }}>${formatNumber(nextCuota.amount)}</Text> · {nextCuota.dueDate || 'Sin fecha (sin aviso)'}
                                     </Text>
                                     <TouchableOpacity
                                         disabled={busyDebtId === debt.id}

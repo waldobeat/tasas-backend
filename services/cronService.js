@@ -5,6 +5,7 @@ const { getBCVRate } = require('./bcv');
 const { getBinanceRate } = require('./binance');
 const { broadcastNotification } = require('../utils/pushNotifications');
 const { cleanupExpiredMessages } = require('./chatService');
+const { sendDueDateReminders } = require('./financeService');
 
 const HISTORY_FILE = path.join(__dirname, '../history.json');
 let jobsInitialized = false;
@@ -211,9 +212,16 @@ const setupCronJobs = () => {
         ]);
     }, { scheduled: true, timezone });
 
-    // Initial run (Force both + chat cleanup)
+    // 3. Finance due-date reminders: 9:00 AM and 6:00 PM Caracas time (deduplicated per day)
+    cron.schedule('0 9,18 * * *', async () => {
+        console.log('📅 Checking finance due-date reminders...');
+        await sendDueDateReminders();
+    }, { scheduled: true, timezone });
+
+    // Initial run (Force both + chat cleanup + due reminders check)
     checkAndLogRate(true);
     cleanupExpiredMessages();
+    sendDueDateReminders();
 };
 
 module.exports = { setupCronJobs, checkAndLogRate };

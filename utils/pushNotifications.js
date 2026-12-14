@@ -106,9 +106,46 @@ async function sendMentionNotification(targetUsernameLower, senderUsername, mess
     }
 }
 
+/**
+ * Send a targeted push notification to a specific Finanzas user (by finance_user tag).
+ */
+async function sendFinanceDueNotification(uid, title, body, data = {}) {
+    if (!ONESIGNAL_APP_ID || !ONESIGNAL_REST_API_KEY || !uid) {
+        return { skipped: true };
+    }
+
+    const payload = {
+        app_id: ONESIGNAL_APP_ID,
+        contents: { en: body, es: body },
+        headings: { en: title, es: title },
+        data: { ...data, type: 'finance_due_reminder', uid },
+        priority: 10,
+        android_accent_color: 'FFFACC15',
+        filters: [
+            { field: 'tag', key: 'finance_user', relation: '=', value: String(uid) }
+        ]
+    };
+
+    try {
+        const response = await axios.post('https://onesignal.com/api/v1/notifications', payload, {
+            headers: {
+                'Authorization': `Basic ${ONESIGNAL_REST_API_KEY}`,
+                'Content-Type': 'application/json'
+            },
+            timeout: 8000
+        });
+        console.log(`📅 Recordatorio de cuota enviado a ${uid}. ID: ${response.data.id}`);
+        return { id: response.data.id, recipients: response.data.recipients ?? null };
+    } catch (error) {
+        console.warn(`⚠️ Error enviando recordatorio financiero a ${uid}:`, error.message);
+        return { error: error.message };
+    }
+}
+
 module.exports = {
     getSavedTokens,
     saveToken,
     broadcastNotification,
-    sendMentionNotification
+    sendMentionNotification,
+    sendFinanceDueNotification
 };
