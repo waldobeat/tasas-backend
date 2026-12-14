@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { StyleSheet, Text, View, ScrollView, Animated, TouchableOpacity, RefreshControl, ActivityIndicator, Platform, AppState } from 'react-native';
+import { StyleSheet, Text, View, Image, ScrollView, Animated, TouchableOpacity, RefreshControl, ActivityIndicator, Platform, AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import * as Updates from 'expo-updates';
@@ -15,7 +15,6 @@ import BottomNav from './src/components/BottomNav';
 import MarketTab from './src/components/MarketTab';
 import MarketSkeleton from './src/components/MarketSkeleton';
 import ConverterTab from './src/components/ConverterTab';
-import ChatTab from './src/components/ChatTab';
 import ChartsTab from './src/components/ChartsTab';
 import AlertsTab from './src/components/AlertsTab';
 import SettingsMenu from './src/components/SettingsMenu';
@@ -42,6 +41,7 @@ const CHRISTMAS_PROMPT_KEY = 'christmas_mode_prompt_2026_v1';
 const FINANCE_PROMO_HIDE_UNTIL_KEY = 'finance_promo_hide_until_v1';
 const ACKED_NATIVE_BUILD_KEY = 'acked_native_build_v1';
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const MANGUANGUA_AVATAR = require('./assets/manguangua-avatar.png');
 
 export default function App() {
   const {
@@ -299,8 +299,6 @@ export default function App() {
       onRefresh?.();
       if (type === 'app_update') {
         checkAndFetchOTA(true);
-      } else if (type === 'chat_mention') {
-        setActiveTab('chat');
       } else if (type === 'bcv_usd' || type === 'bcv_eur' || type === 'binance_p2p') {
         setActiveTab('alerts');
       }
@@ -450,77 +448,73 @@ export default function App() {
             theme={currentTheme}
           />
 
-          {activeTab === 'chat' ? (
-            <ChatTab activeColors={activeColors} theme={currentTheme} />
-          ) : (
-            <ScrollView
-              contentContainerStyle={styles.scrollContent}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              refreshControl={
-                <RefreshControl
-                  refreshing={refreshing}
-                  onRefresh={onRefresh}
-                  tintColor={currentTheme.primary}
-                  colors={[currentTheme.primary]}
-                />
-              }
-            >
-              {date ? (
-                <Text style={[styles.dateBar, { color: activeColors.secondary }]}>{date}</Text>
-              ) : null}
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+                tintColor={currentTheme.primary}
+                colors={[currentTheme.primary]}
+              />
+            }
+          >
+            {date ? (
+              <Text style={[styles.dateBar, { color: activeColors.secondary }]}>{date}</Text>
+            ) : null}
 
-              {loading && !rates ? (
-                <MarketSkeleton activeColors={activeColors} />
-              ) : (
-                <>
-                  {activeTab === 'market' && (
-                    <MarketTab
-                      rates={rates}
-                      history={history}
-                      valueDate={valueDate}
-                      analytics={analytics}
-                      triggeredTarget={triggeredTarget}
-                      activeColors={activeColors}
-                      theme={currentTheme}
-                      onSelectConvert={handleSelectConvert}
-                      onOpenAlerts={() => setActiveTab('alerts')}
-                    />
-                  )}
+            {loading && !rates ? (
+              <MarketSkeleton activeColors={activeColors} />
+            ) : (
+              <>
+                {activeTab === 'market' && (
+                  <MarketTab
+                    rates={rates}
+                    history={history}
+                    valueDate={valueDate}
+                    analytics={analytics}
+                    triggeredTarget={triggeredTarget}
+                    activeColors={activeColors}
+                    theme={currentTheme}
+                    onSelectConvert={handleSelectConvert}
+                    onOpenAlerts={() => setActiveTab('alerts')}
+                  />
+                )}
 
-                  {activeTab === 'converter' && (
-                    <ConverterTab
-                      rates={rates}
-                      selectedKey={converterSelection.key}
-                      initialAmount={converterSelection.amount}
-                      valueDate={valueDate}
-                      activeColors={activeColors}
-                      theme={currentTheme}
-                    />
-                  )}
+                {activeTab === 'converter' && (
+                  <ConverterTab
+                    rates={rates}
+                    selectedKey={converterSelection.key}
+                    initialAmount={converterSelection.amount}
+                    valueDate={valueDate}
+                    activeColors={activeColors}
+                    theme={currentTheme}
+                  />
+                )}
 
-                  {activeTab === 'charts' && (
-                    <ChartsTab history={history} activeColors={activeColors} />
-                  )}
+                {activeTab === 'charts' && (
+                  <ChartsTab history={history} activeColors={activeColors} />
+                )}
 
-                  {activeTab === 'alerts' && (
-                    <AlertsTab
-                      prefs={prefs}
-                      onTogglePref={togglePref}
-                      priceTarget={priceTarget}
-                      onSavePriceTarget={savePriceTarget}
-                      triggeredTarget={triggeredTarget}
-                      alerts={alerts}
-                      onRefreshAlerts={fetchAlerts}
-                      onCheckUpdates={() => checkAndFetchOTA(true)}
-                      activeColors={activeColors}
-                      theme={currentTheme}
-                    />
-                  )}
-                </>
-              )}
-            </ScrollView>
-          )}
+                {activeTab === 'alerts' && (
+                  <AlertsTab
+                    prefs={prefs}
+                    onTogglePref={togglePref}
+                    priceTarget={priceTarget}
+                    onSavePriceTarget={savePriceTarget}
+                    triggeredTarget={triggeredTarget}
+                    alerts={alerts}
+                    onRefreshAlerts={fetchAlerts}
+                    onCheckUpdates={() => checkAndFetchOTA(true)}
+                    activeColors={activeColors}
+                    theme={currentTheme}
+                  />
+                )}
+              </>
+            )}
+          </ScrollView>
         </SafeAreaView>
 
         <BottomNav
@@ -532,67 +526,70 @@ export default function App() {
           hasTriggeredTarget={Boolean(triggeredTarget)}
         />
 
-        {/* Boton flotante y saludo limpio de Manguangua IA */}
-        {activeTab !== 'chat' && (
-          <View style={styles.manguanguaFabWrap} pointerEvents="box-none">
-            {showManguanguaGreeting && (
-              <View
-                style={[
-                  styles.manguanguaBubble,
-                  {
-                    backgroundColor: activeColors.surface || '#131722',
-                    borderColor: currentTheme.primary + '55',
-                  },
-                ]}
-              >
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  onPress={() => {
-                    setShowManguanguaGreeting(false);
-                    setShowManguangua(true);
-                  }}
-                  style={{ flex: 1 }}
-                >
-                  <Text style={[styles.manguanguaBubbleTitle, { color: currentTheme.primary }]}>
-                    Manguangua IA
-                  </Text>
-                  <Text style={[styles.manguanguaBubbleText, { color: activeColors.textDark }]}>
-                    Hola, soy Manguangua. ¿En qué puedo ayudarte?
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => setShowManguanguaGreeting(false)}
-                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                  style={{ paddingLeft: 8 }}
-                >
-                  <Ionicons name="close" size={15} color={activeColors.secondary} />
-                </TouchableOpacity>
-              </View>
-            )}
-
-            <TouchableOpacity
-              activeOpacity={0.88}
-              onPress={() => {
-                setShowManguanguaGreeting(false);
-                setShowManguangua(true);
-              }}
+        {/* Boton flotante con avatar caricatura de Manguangua IA */}
+        <View style={styles.manguanguaFabWrap} pointerEvents="box-none">
+          {showManguanguaGreeting && (
+            <View
               style={[
-                styles.manguanguaFab,
+                styles.manguanguaBubble,
                 {
-                  backgroundColor: currentTheme.primary,
-                  shadowColor: currentTheme.primary,
+                  backgroundColor: activeColors.surface || '#131722',
+                  borderColor: currentTheme.primary + '55',
                 },
               ]}
             >
-              <Ionicons name="chatbubble-ellipses" size={24} color="#090B10" />
-              <View style={[styles.manguanguaDot, { borderColor: activeColors.bg || '#090B10' }]} />
-            </TouchableOpacity>
-          </View>
-        )}
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => {
+                  setShowManguanguaGreeting(false);
+                  setShowManguangua(true);
+                }}
+                style={{ flex: 1 }}
+              >
+                <Text style={[styles.manguanguaBubbleTitle, { color: currentTheme.primary }]}>
+                  Manguangua IA
+                </Text>
+                <Text style={[styles.manguanguaBubbleText, { color: activeColors.textDark }]}>
+                  Hola, soy Manguangua. ¿En qué puedo ayudarte?
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setShowManguanguaGreeting(false)}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                style={{ paddingLeft: 8 }}
+              >
+                <Ionicons name="close" size={15} color={activeColors.secondary} />
+              </TouchableOpacity>
+            </View>
+          )}
+
+          <TouchableOpacity
+            activeOpacity={0.88}
+            onPress={() => {
+              setShowManguanguaGreeting(false);
+              setShowManguangua(true);
+            }}
+            style={[
+              styles.manguanguaFab,
+              {
+                borderColor: currentTheme.primary,
+                shadowColor: currentTheme.primary,
+              },
+            ]}
+          >
+            <Image source={MANGUANGUA_AVATAR} style={styles.manguanguaFabImg} />
+            <View style={[styles.manguanguaDot, { borderColor: activeColors.bg || '#090B10' }]} />
+          </TouchableOpacity>
+        </View>
 
         <ManguanguaModal
           visible={showManguangua}
           onClose={() => setShowManguangua(false)}
+          onAction={(act) => {
+            setShowManguangua(false);
+            if (act?.tab) setActiveTab(act.tab);
+            if (act?.openSettings) setShowSettings(true);
+          }}
           rates={rates}
           history={history}
           valueDate={valueDate}
@@ -779,16 +776,23 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   manguanguaFab: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    borderWidth: 2,
+    backgroundColor: '#0B1220',
     alignItems: 'center',
     justifyContent: 'center',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.42,
+    shadowOpacity: 0.45,
     shadowRadius: 12,
     elevation: 12,
     position: 'relative',
+  },
+  manguanguaFabImg: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
   },
   manguanguaDot: {
     position: 'absolute',

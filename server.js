@@ -18,7 +18,7 @@ if (result.error) {
 
 const { setupCronJobs } = require('./services/cronService');
 const rateRoutes = require('./routes/rateRoutes');
-const chatRoutes = require('./routes/chatRoutes');
+const manguanguaRoutes = require('./routes/manguanguaRoutes');
 const connectDB = require('./config/db');
 const { broadcastNotification, saveToken } = require('./utils/pushNotifications');
 const {
@@ -66,7 +66,7 @@ app.get('/api/health', (req, res) => res.json({
 
 console.log('✅ Mounting rateRoutes at /api');
 app.use('/api', rateRoutes);
-app.use('/api/chat', chatRoutes);
+app.use('/api', manguanguaRoutes);
 
 // Test Push Endpoint (supports custom type: bcv_usd, bcv_eur, binance_p2p, app_update)
 app.post('/api/test-push', async (req, res) => {

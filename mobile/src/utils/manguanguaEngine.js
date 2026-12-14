@@ -1,4 +1,7 @@
+import axios from 'axios';
 import { formatNumber } from './helpers';
+
+const MANGUANGUA_API_URL = 'https://tasas-backend.onrender.com/api/manguangua';
 
 function stripAccents(str) {
     return String(str || '')
@@ -33,10 +36,73 @@ function parseAmount(raw) {
 }
 
 /**
- * Motor conversacional de Manguangua (en tiempo real con las tasas de la app).
+ * Evalua operaciones matematicas simples en lenguaje natural (ej. "12 + 5", "3 x 15", "100 - 20", "mitad de 50")
  */
-export function askManguangua(rawQuestion, context = {}) {
-    const { rates, history = [], valueDate = '', analytics = null, lastUpdated = '' } = context;
+function extractEvaluatedAmount(rawQuestion, q) {
+    const halfMatch = q.match(/\bmitad\s+de\s+(\d+(?:[.,]\d+)*)/);
+    if (halfMatch) {
+        const n = parseAmount(halfMatch[1]);
+        if (Number.isFinite(n) && n > 0) return { amount: n / 2, expr: `mitad de ${formatNumber(n)}` };
+    }
+
+    const doubleMatch = q.match(/\bdoble\s+de\s+(\d+(?:[.,]\d+)*)/);
+    if (doubleMatch) {
+        const n = parseAmount(doubleMatch[1]);
+        if (Number.isFinite(n) && n > 0) return { amount: n * 2, expr: `doble de ${formatNumber(n)}` };
+    }
+
+    const mathMatch = q.match(/(\d+(?:[.,]\d+)?)\s*(\+|\-|x|\*|\/|mas|menos|por|entre)\s*(\d+(?:[.,]\d+)?)/);
+    if (mathMatch) {
+        const a = parseAmount(mathMatch[1]);
+        const op = mathMatch[2];
+        const b = parseAmount(mathMatch[3]);
+        if (Number.isFinite(a) && Number.isFinite(b)) {
+            let res = NaN;
+            let sym = op;
+            if (op === '+' || op === 'mas') { res = a + b; sym = '+'; }
+            else if (op === '-' || op === 'menos') { res = a - b; sym = '-'; }
+            else if (op === 'x' || op === '*' || op === 'por') { res = a * b; sym = '×'; }
+            else if ((op === '/' || op === 'entre') && b !== 0) { res = a / b; sym = '÷'; }
+            if (Number.isFinite(res) && res > 0) {
+                return { amount: res, expr: `${a} ${sym} ${b} = ${formatNumber(res)}` };
+            }
+        }
+    }
+
+    const numMatch = rawQuestion.match(/(?:\$|€|usdt|usd|eur|bs\.?|ves)?\s*(\d+(?:[.,]\d+)*)\s*(?:\$|€|usdt|usd|eur|dolares|dólares|dolar|dólar|euros|euro|bolivares|bolívares|bs\.?|ves)?/i);
+    if (numMatch) {
+        const amount = parseAmount(numMatch[1]);
+        if (Number.isFinite(amount) && amount > 0) {
+            return { amount, expr: null };
+        }
+    }
+    return null;
+}
+
+function buildTrendSummary(history = []) {
+    const usdVals = (history || [])
+        .map((i) => parseFloat(i?.rates?.bdv?.usd?.rate))
+        .filter((v) => Number.isFinite(v) && v > 0);
+    if (usdVals.length < 2) return '';
+    const slice = usdVals.slice(-7);
+    const first = slice[0];
+    const last = slice[slice.length - 1];
+    const pct = ((last - first) / first) * 100;
+    return `Últimos ${slice.length} registros BCV: ${pct >= 0 ? '+' : ''}${pct.toFixed(2)}% (mín ${formatNumber(Math.min(...slice))} Bs, máx ${formatNumber(Math.max(...slice))} Bs)`;
+}
+
+/**
+ * Motor local inteligente con memoria de conversacion, matematica y consejos financieros.
+ */
+export function askManguanguaLocal(rawQuestion, context = {}) {
+    const {
+        rates,
+        history = [],
+        valueDate = '',
+        analytics = null,
+        lastUpdated = '',
+        memory = {},
+    } = context;
 
     const bcvUsd = parseFloat(rates?.bdv?.usd?.rate) || 0;
     const bcvEur = parseFloat(rates?.bdv?.eur?.rate) || 0;
@@ -50,154 +116,303 @@ export function askManguangua(rawQuestion, context = {}) {
 
     const q = stripAccents(rawQuestion).trim();
     if (!q) {
-        return 'Hola, soy Manguangua. Pregúntame por el Dólar BCV, Euro, Binance P2P o cuánto es cualquier monto en bolívares.';
+        return { text: '¡Hola! Soy Manguangua. Pregúntame por tasas, conversiones o cualquier duda de la app.' };
     }
 
     // 1. Saludos e identidad
-    if (/^(hola|buenas|buenos dias|buenas tardes|buenas noches|hey|que tal|epale|saludos|como estas|quien eres|que eres|que puedes hacer)/.test(q) && q.length < 48) {
-        return `¡Hola! Soy Manguangua, tu asistente de La Tasa.\n\nPuedes preguntarme directamente cosas como:\n• "¿Cómo está Binance?"\n• "¿Cuánto son 12$ en bolívares?"\n• "5000 bs en dólares"\n• "¿Cuál es la brecha hoy?"\n• "¿Cómo activo el modo navideño?"\n\n¿En qué te ayudo?`;
+    if (/^(hola|buenas|buenos dias|buenas tardes|buenas noches|hey|que tal|epale|saludos|como estas|quien eres|que eres|que puedes hacer)/.test(q) && q.length < 52) {
+        return {
+            text: `¡Épale! Soy Manguangua, tu asistente inteligente de La Tasa.\n\nPregúntame lo que necesites en lenguaje normal:\n• "¿Cuánto son 12$ en bolívares?"\n• "3 x 15$ a BCV" o "5000 bs en dólares"\n• "¿Cómo está Binance?" o "¿Me conviene pagar en bolívares?"\n• "¿Cuánto ha subido el dólar esta semana?"\n• Cualquier duda sobre las funciones de la app.`,
+        };
     }
 
-    if (/^(gracias|muchas gracias|excelente|genial|perfecto|chevere|ok|okay|listo|dale)$/.test(q)) {
-        return '¡Con mucho gusto! Cuando necesites calcular otro monto o ver una tasa, solo escríbeme aquí.';
+    if (/^(gracias|muchas gracias|excelente|genial|perfecto|chevere|ok|okay|listo|dale|buenisimo)$/.test(q)) {
+        return { text: '¡Siempre a la orden! Si quieres calcular otro monto o consultar una tasa, aquí estoy.' };
     }
 
-    // 2. Conversiones (tambien soporta mensajes cortos como "12$", "25 euros", "50 usdt", "5000 bs")
-    const numMatch = rawQuestion.match(/(?:\$|€|usdt|usd|eur|bs\.?|ves)?\s*(\d+(?:[.,]\d+)*)\s*(?:\$|€|usdt|usd|eur|dolares|dólares|dolar|dólar|euros|euro|bolivares|bolívares|bs\.?|ves)?/i);
-    const hasCurrencyOrConvWord = /(\$|€|usd|usdt|eur|dolar|euro|bolivar|\bbs\b|ves|cuanto|equivale|cuesta|son|convert|camb|binance|bcv)/i.test(q) || /^\s*\d+(?:[.,]\d+)?\s*$/.test(q);
-    const isHistoricalOnly = /\b(7 dias|semana|historico|historial|tendencia|ayer)\b/.test(q);
+    // 2. Consejos financieros practicos (pagar en Bs vs USD / ahorro por brecha)
+    if (/(conviene|mejor pagar|ahorr|pagar en bs|pagar en bolivares|pagar en dolares|cambiar en binance)/.test(q)) {
+        if (!spread || bcvUsd <= 0 || binanceUsd <= 0) {
+            return { text: 'Aún estoy sincronizando BCV y Binance para calcularte el ahorro exacto. Intenta en unos segundos.' };
+        }
+        const extracted = extractEvaluatedAmount(rawQuestion, q);
+        const refUsd = extracted?.amount || 100;
+        const costAtBcv = refUsd * bcvUsd;
+        const usdtNeeded = costAtBcv / binanceUsd;
+        const savedUsd = refUsd - usdtNeeded;
+        const savedBs = (binanceUsd - bcvUsd) * refUsd;
+        return {
+            text: `Con la brecha actual de +${spread.percentage.toFixed(2)}%:\n\nSi algo cuesta $${formatNumber(refUsd)} a tasa BCV (${formatNumber(costAtBcv)} Bs):\n• Pagando en bolívares (cambiando USDT en Binance a ${formatNumber(binanceUsd)} Bs) solo necesitas ${formatNumber(usdtNeeded)} USDT.\n• Te ahorras aprox. $${formatNumber(savedUsd)} USD (${formatNumber(savedBs)} Bs) frente a pagar en divisas en efectivo.\n\nSiempre verifica a qué tasa te cobran en el comercio.`,
+            nextMemory: { lastAmount: refUsd, lastCurrency: 'usd' },
+        };
+    }
 
-    if (numMatch && hasCurrencyOrConvWord && !isHistoricalOnly) {
-        const amount = parseAmount(numMatch[1]);
-        if (Number.isFinite(amount) && amount > 0) {
-            const mentionsBsFrom = /(\d+(?:[.,]\d+)*)\s*(bs\.?|bolivar|bolivares|ves)\b/.test(q)
-                || /\b(bs|bolivar|bolivares|ves)\s+(a|en)\s+(dolar|dolares|usd|euro|euros|eur|usdt|binance|\$|€)/.test(q);
+    // 3. Seguimiento con memoria (ej: "¿y en binance?", "¿y en euros?", "¿y en bcv?", "¿y el doble?")
+    if (/^(y\s+)?(en\s+|a\s+)?(binance|usdt|euro|euros|eur|bcv|bolivares|bs|el doble|la mitad)\??$/.test(q) && memory?.lastAmount > 0) {
+        let amt = memory.lastAmount;
+        if (q.includes('doble')) amt = amt * 2;
+        if (q.includes('mitad')) amt = amt / 2;
 
-            const wantsEur = /(€|\beur\b|euro|euros)/.test(q);
-            const wantsBinance = /(binance|usdt|paralelo|p2p)/.test(q);
-            const wantsBcvOnly = /\bbcv\b/.test(q) && !wantsBinance;
-
-            if (mentionsBsFrom) {
-                const lines = [`${formatNumber(amount)} Bs equivalen a:`];
-                if (bcvUsd > 0) lines.push(`• Dólar BCV: $${formatNumber(amount / bcvUsd)} USD (tasa ${formatNumber(bcvUsd)} Bs)`);
-                if (binanceUsd > 0) lines.push(`• Binance P2P: ${formatNumber(amount / binanceUsd)} USDT (tasa ${formatNumber(binanceUsd)} Bs)`);
-                if (bcvEur > 0) lines.push(`• Euro BCV: €${formatNumber(amount / bcvEur)} EUR (tasa ${formatNumber(bcvEur)} Bs)`);
-                return lines.join('\n');
-            }
-
-            if (wantsEur) {
-                if (bcvEur <= 0) return 'Estoy sincronizando la tasa del Euro BCV. Intenta en unos segundos.';
-                return `€${formatNumber(amount)} EUR (BCV) son ${formatNumber(amount * bcvEur)} Bs.\n\nTasa Euro BCV: ${formatNumber(bcvEur)} Bs${valueDate ? ` · ${valueDate}` : ''}`;
-            }
-
-            if (wantsBinance && !wantsBcvOnly) {
-                if (binanceUsd <= 0) return 'Estoy sincronizando Binance P2P. Intenta en unos segundos.';
-                const totalBin = amount * binanceUsd;
-                const lines = [
-                    `${formatNumber(amount)} USDT (Binance P2P) son ${formatNumber(totalBin)} Bs.`,
-                    `Promedio Binance: ${formatNumber(binanceUsd)} Bs`,
-                ];
-                if (bcvUsd > 0) {
-                    const totalBcv = amount * bcvUsd;
-                    lines.push(`\nReferencia a BCV USD: ${formatNumber(totalBcv)} Bs (diferencia: ${formatNumber(totalBin - totalBcv)} Bs)`);
-                }
-                return lines.join('\n');
-            }
-
-            if (bcvUsd <= 0 && binanceUsd <= 0) {
-                return 'Estoy cargando las tasas en vivo. Espera un segundo y vuelve a preguntarme.';
-            }
-
-            const lines = [`$${formatNumber(amount)} USD en Bolívares:`];
-            if (bcvUsd > 0) {
-                lines.push(`• BCV Oficial: ${formatNumber(amount * bcvUsd)} Bs (tasa ${formatNumber(bcvUsd)} Bs)`);
-            }
-            if (binanceUsd > 0 && !wantsBcvOnly) {
-                lines.push(`• Binance P2P: ${formatNumber(amount * binanceUsd)} Bs (tasa ${formatNumber(binanceUsd)} Bs)`);
-            }
-            if (bcvUsd > 0 && binanceUsd > 0 && !wantsBcvOnly) {
-                lines.push(`\nDiferencia entre ambos: ${formatNumber((binanceUsd - bcvUsd) * amount)} Bs`);
-            }
-            return lines.join('\n');
+        if (/(binance|usdt)/.test(q) && binanceUsd > 0) {
+            return {
+                text: `${formatNumber(amt)} USDT a Binance P2P (${formatNumber(binanceUsd)} Bs) son ${formatNumber(amt * binanceUsd)} Bs.`,
+                nextMemory: { lastAmount: amt, lastCurrency: 'usdt' },
+            };
+        }
+        if (/(euro|eur)/.test(q) && bcvEur > 0) {
+            return {
+                text: `€${formatNumber(amt)} EUR a tasa BCV (${formatNumber(bcvEur)} Bs) son ${formatNumber(amt * bcvEur)} Bs.`,
+                nextMemory: { lastAmount: amt, lastCurrency: 'eur' },
+            };
+        }
+        if (bcvUsd > 0) {
+            return {
+                text: `$${formatNumber(amt)} USD a tasa BCV (${formatNumber(bcvUsd)} Bs) son ${formatNumber(amt * bcvUsd)} Bs.`,
+                nextMemory: { lastAmount: amt, lastCurrency: 'usd' },
+            };
         }
     }
 
-    // 3. Binance P2P
+    // 4. Conversion USD <-> EUR directa (ej: "cuantos euros son 50 dolares")
+    const usdToEur = /(dolar|dolares|usd|\$).*(a|en)\s*(euro|euros|eur|€)/.test(q) || /cuantos\s+euros\s+son\s+\d/.test(q);
+    const eurToUsd = /(euro|euros|eur|€).*(a|en)\s*(dolar|dolares|usd|\$)/.test(q) || /cuantos\s+dolares\s+son\s+\d+.*euro/.test(q);
+    if ((usdToEur || eurToUsd) && bcvUsd > 0 && bcvEur > 0) {
+        const extracted = extractEvaluatedAmount(rawQuestion, q);
+        if (extracted?.amount > 0) {
+            const amt = extracted.amount;
+            if (usdToEur) {
+                const euros = (amt * bcvUsd) / bcvEur;
+                return {
+                    text: `$${formatNumber(amt)} USD equivalen a €${formatNumber(euros)} EUR según las tasas oficiales del BCV.\n\nRelación EUR/USD: ${(bcvEur / bcvUsd).toFixed(4)}`,
+                    nextMemory: { lastAmount: amt, lastCurrency: 'usd' },
+                };
+            }
+            const usd = (amt * bcvEur) / bcvUsd;
+            return {
+                text: `€${formatNumber(amt)} EUR equivalen a $${formatNumber(usd)} USD según las tasas oficiales del BCV.\n\nRelación EUR/USD: ${(bcvEur / bcvUsd).toFixed(4)}`,
+                nextMemory: { lastAmount: amt, lastCurrency: 'eur' },
+            };
+        }
+    }
+
+    // 5. Conversiones con montos u operaciones (ej. "cuanto son 12$ en bs", "3 x 15$", "5000 bs a dolares")
+    const extracted = extractEvaluatedAmount(rawQuestion, q);
+    const hasCurrencyOrConvWord = /(\$|€|usd|usdt|eur|dolar|euro|bolivar|\bbs\b|ves|cuanto|equivale|cuesta|son|convert|camb|binance|bcv|\+|\-|\*|\/|mitad|doble)/i.test(q)
+        || /^\s*\d+(?:[.,]\d+)?\s*$/.test(q);
+    const isHistoricalOnly = /\b(7 dias|semana|historico|historial|tendencia|ayer)\b/.test(q);
+
+    if (extracted && hasCurrencyOrConvWord && !isHistoricalOnly) {
+        const { amount, expr } = extracted;
+        const headerExpr = expr ? `Cálculo: ${expr}\n\n` : '';
+        const mentionsBsFrom = /(\d+(?:[.,]\d+)*)\s*(bs\.?|bolivar|bolivares|ves)\b/.test(q)
+            || /\b(bs|bolivar|bolivares|ves)\s+(a|en)\s+(dolar|dolares|usd|euro|euros|eur|usdt|binance|\$|€)/.test(q);
+
+        const wantsEur = /(€|\beur\b|euro|euros)/.test(q);
+        const wantsBinance = /(binance|usdt|paralelo|p2p)/.test(q);
+        const wantsBcvOnly = /\bbcv\b/.test(q) && !wantsBinance;
+
+        if (mentionsBsFrom) {
+            const lines = [`${headerExpr}${formatNumber(amount)} Bs equivalen a:`];
+            if (bcvUsd > 0) lines.push(`• Dólar BCV: $${formatNumber(amount / bcvUsd)} USD (tasa ${formatNumber(bcvUsd)} Bs)`);
+            if (binanceUsd > 0) lines.push(`• Binance P2P: ${formatNumber(amount / binanceUsd)} USDT (tasa ${formatNumber(binanceUsd)} Bs)`);
+            if (bcvEur > 0) lines.push(`• Euro BCV: €${formatNumber(amount / bcvEur)} EUR (tasa ${formatNumber(bcvEur)} Bs)`);
+            return { text: lines.join('\n'), nextMemory: { lastAmount: amount, lastCurrency: 'ves' } };
+        }
+
+        if (wantsEur) {
+            if (bcvEur <= 0) return { text: 'Estoy sincronizando el Euro BCV. Intenta en unos segundos.' };
+            return {
+                text: `${headerExpr}€${formatNumber(amount)} EUR (BCV) son ${formatNumber(amount * bcvEur)} Bs.\n\nTasa Euro BCV: ${formatNumber(bcvEur)} Bs${valueDate ? ` · ${valueDate}` : ''}`,
+                nextMemory: { lastAmount: amount, lastCurrency: 'eur' },
+            };
+        }
+
+        if (wantsBinance && !wantsBcvOnly) {
+            if (binanceUsd <= 0) return { text: 'Estoy sincronizando Binance P2P. Intenta en unos segundos.' };
+            const totalBin = amount * binanceUsd;
+            const lines = [
+                `${headerExpr}${formatNumber(amount)} USDT (Binance P2P) son ${formatNumber(totalBin)} Bs.`,
+                `Promedio Binance: ${formatNumber(binanceUsd)} Bs`,
+            ];
+            if (bcvUsd > 0) {
+                const totalBcv = amount * bcvUsd;
+                lines.push(`\nReferencia a BCV USD: ${formatNumber(totalBcv)} Bs (diferencia: ${formatNumber(totalBin - totalBcv)} Bs)`);
+            }
+            return { text: lines.join('\n'), nextMemory: { lastAmount: amount, lastCurrency: 'usdt' } };
+        }
+
+        if (bcvUsd <= 0 && binanceUsd <= 0) {
+            return { text: 'Aún estoy cargando las tasas en vivo. Espera un segundo y pregúntame de nuevo.' };
+        }
+
+        const lines = [`${headerExpr}$${formatNumber(amount)} USD en Bolívares:`];
+        if (bcvUsd > 0) {
+            lines.push(`• BCV Oficial: ${formatNumber(amount * bcvUsd)} Bs (tasa ${formatNumber(bcvUsd)} Bs)`);
+        }
+        if (binanceUsd > 0 && !wantsBcvOnly) {
+            lines.push(`• Binance P2P: ${formatNumber(amount * binanceUsd)} Bs (tasa ${formatNumber(binanceUsd)} Bs)`);
+        }
+        if (bcvUsd > 0 && binanceUsd > 0 && !wantsBcvOnly) {
+            lines.push(`\nDiferencia entre ambos: ${formatNumber((binanceUsd - bcvUsd) * amount)} Bs`);
+        }
+        return { text: lines.join('\n'), nextMemory: { lastAmount: amount, lastCurrency: 'usd' } };
+    }
+
+    // 6. Binance P2P
     if (/(binance|usdt|p2p|cripto|paralelo)/.test(q)) {
-        if (binanceUsd <= 0) return 'Estoy sincronizando el precio de Binance P2P. Intenta en un momento.';
+        if (binanceUsd <= 0) return { text: 'Estoy sincronizando el precio de Binance P2P. Intenta en un momento.' };
         const lines = [`Binance P2P (USDT/VES) ahora mismo:`];
         lines.push(`• Promedio Top 5: ${formatNumber(binanceUsd)} Bs`);
         if (binMin > 0 && binMax > 0) {
-            lines.push(`• Rango: ${formatNumber(binMin)} Bs – ${formatNumber(binMax)} Bs`);
+            lines.push(`• Rango del mercado: ${formatNumber(binMin)} Bs – ${formatNumber(binMax)} Bs`);
         }
         if (spread) {
-            lines.push(`• Brecha vs BCV: +${spread.percentage.toFixed(2)}% (${formatNumber(spread.diffBs)} Bs)`);
+            lines.push(`• Brecha vs BCV: +${spread.percentage.toFixed(2)}% (${formatNumber(spread.diffBs)} Bs por dólar)`);
         }
-        return lines.join('\n');
+        return { text: lines.join('\n') };
     }
 
-    // 4. Euro BCV
+    // 7. Euro BCV
     if (/(euro|\beur\b|€)/.test(q)) {
-        if (bcvEur <= 0) return 'Estoy cargando la tasa del Euro BCV.';
+        if (bcvEur <= 0) return { text: 'Estoy cargando la tasa del Euro BCV.' };
         const ratio = bcvUsd > 0 ? (bcvEur / bcvUsd).toFixed(4) : null;
-        return `Euro Oficial BCV: ${formatNumber(bcvEur)} Bs${ratio ? `\n• Relación EUR/USD: ${ratio}` : ''}${valueDate ? `\n• Fecha Valor: ${valueDate}` : ''}`;
+        return {
+            text: `Euro Oficial BCV: ${formatNumber(bcvEur)} Bs${ratio ? `\n• Relación EUR/USD: ${ratio}` : ''}${valueDate ? `\n• Fecha Valor: ${valueDate}` : ''}`,
+        };
     }
 
-    // 5. Brecha cambiaria
-    if (/(brecha|diferencia|spread|compar)/.test(q)) {
-        if (!spread) return 'Todavía no tengo ambas tasas cargadas para calcular la brecha.';
-        return `Brecha Cambiaria (Binance vs BCV):\n• Porcentaje: +${spread.percentage.toFixed(2)}%\n• Por cada $1: ${formatNumber(spread.diffBs)} Bs\n• Por cada $100: ${formatNumber(spread.diffBs * 100)} Bs\n\nBCV: ${formatNumber(bcvUsd)} Bs · Binance: ${formatNumber(binanceUsd)} Bs`;
+    // 8. Brecha cambiaria
+    if (/(brecha|diferencia|spread|compar|por que.*caro)/.test(q)) {
+        if (!spread) return { text: 'Todavía no tengo ambas tasas cargadas para calcular la brecha.' };
+        return {
+            text: `Brecha Cambiaria (Binance vs BCV):\n• Porcentaje: +${spread.percentage.toFixed(2)}%\n• Diferencia por $1: ${formatNumber(spread.diffBs)} Bs\n• Diferencia por $100: ${formatNumber(spread.diffBs * 100)} Bs\n\nLa brecha refleja la diferencia entre la tasa oficial del BCV (${formatNumber(bcvUsd)} Bs) y el promedio libre de Binance P2P (${formatNumber(binanceUsd)} Bs).`,
+        };
     }
 
-    // 6. Tendencia / historico
-    if (/(tendencia|historico|historial|subio|bajo|semana|7 dias|grafico|evolucion)/.test(q)) {
+    // 9. Tendencia / historico / ayer
+    if (/(tendencia|historico|historial|subio|bajo|semana|7 dias|grafico|evolucion|ayer)/.test(q)) {
         const usdVals = (history || [])
-            .map(i => parseFloat(i?.rates?.bdv?.usd?.rate))
-            .filter(v => Number.isFinite(v) && v > 0);
+            .map((i) => parseFloat(i?.rates?.bdv?.usd?.rate))
+            .filter((v) => Number.isFinite(v) && v > 0);
         if (usdVals.length < 2) {
-            return 'Aún estoy cargando el historial. Puedes ver la curva completa en la pestaña Gráficos.';
+            return {
+                text: 'Aún estoy cargando el historial. Puedes ver la curva completa en la pestaña Gráficos.',
+                action: { label: 'Abrir Gráficos', tab: 'charts' },
+            };
         }
         const slice = usdVals.slice(-7);
+        const prev = usdVals[usdVals.length - 2];
         const first = slice[0];
         const last = slice[slice.length - 1];
-        const minV = Math.min(...slice);
-        const maxV = Math.max(...slice);
-        const pct = ((last - first) / first) * 100;
-        const dir = pct >= 0 ? 'Subió' : 'Bajó';
-        return `Tendencia del Dólar BCV (últimos ${slice.length} registros):\n• ${dir} ${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%\n• Mínimo: ${formatNumber(minV)} Bs\n• Máximo: ${formatNumber(maxV)} Bs\n• Actual: ${formatNumber(last)} Bs`;
+        const pctWeek = ((last - first) / first) * 100;
+        const pctDay = ((last - prev) / prev) * 100;
+        return {
+            text: `Evolución del Dólar BCV:\n• Registro anterior: ${formatNumber(prev)} Bs (${pctDay >= 0 ? '+' : ''}${pctDay.toFixed(2)}%)\n• Últimos ${slice.length} registros: ${pctWeek >= 0 ? '+' : ''}${pctWeek.toFixed(2)}%\n• Mínimo: ${formatNumber(Math.min(...slice))} Bs · Máximo: ${formatNumber(Math.max(...slice))} Bs\n• Actual: ${formatNumber(last)} Bs`,
+            action: { label: 'Ver Gráficos', tab: 'charts' },
+        };
     }
 
-    // 7. Resumen general de tasas
-    if (/(dolar|bcv|tasa|tasas|precio|hoy|resumen|cuanto esta|como esta)/.test(q)) {
+    // 10. Resumen general de tasas
+    if (/(dolar|bcv|tasa|tasas|precio|hoy|resumen|cuanto esta|como esta|mercado)/.test(q)) {
         const lines = ['Tasas en vivo en La Tasa:'];
         if (bcvUsd > 0) lines.push(`• Dólar BCV: ${formatNumber(bcvUsd)} Bs`);
         if (bcvEur > 0) lines.push(`• Euro BCV: ${formatNumber(bcvEur)} Bs`);
         if (binanceUsd > 0) lines.push(`• Binance P2P: ${formatNumber(binanceUsd)} Bs`);
         if (spread) lines.push(`• Brecha: +${spread.percentage.toFixed(2)}%`);
         if (valueDate) lines.push(`\n${valueDate}${lastUpdated ? ` · Act. ${lastUpdated}` : ''}`);
-        return lines.join('\n');
+        return { text: lines.join('\n') };
     }
 
-    // 8. Funciones de la app
-    if (/(navidad|navideno|nieve|tema|color|oscuro|claro)/.test(q)) {
-        return `Para cambiar el tema o activar el Modo Navideño:\n1. Toca el botón de Ajustes (⋯) arriba a la derecha.\n2. Elige entre Normal, Navidad Clásica o Navidad Dorada (con nieve animada).\n3. También puedes activar el Modo Oscuro o personalizar el color.`;
+    // 11. Acciones y ayuda sobre la app
+    if (/(conversor|calculadora|calcular)/.test(q)) {
+        return {
+            text: 'Puedes calcular cualquier monto aquí mismo escribiéndome (ej. "12$ en bs"), o usar el Conversor con teclado numérico nativo.',
+            action: { label: 'Ir al Conversor', tab: 'converter' },
+        };
     }
 
-    if (/(chat|comunidad|mencion|usuario|hablar)/.test(q)) {
-        return `El Chat Global está en la pestaña Chat abajo:\n• Registra tu @usuario único.\n• Los mensajes se eliminan cada 24 horas.\n• No envía notificaciones molestas: solo avisa si alguien te menciona con @tu_usuario.\n• No se permiten groserías, teléfonos, correos ni enlaces.`;
+    if (/(navidad|navideno|nieve|tema|color|oscuro|claro|ajuste)/.test(q)) {
+        return {
+            text: 'En Ajustes (⋯) puedes activar el Modo Oscuro/Claro, elegir entre 2 Modos Navideños con nieve animada (Navidad Clásica o Navidad Dorada) y cambiar el color de la app.',
+            action: { label: 'Abrir Ajustes', openSettings: true },
+        };
     }
 
     if (/(alerta|notificacion|push|meta|objetivo|avisar)/.test(q)) {
-        return `En la pestaña Alertas puedes activar o desactivar avisos push de Dólar BCV, Euro, Binance y actualizaciones, además de crear una Meta de Precio para que la app te avise al alcanzar tu tasa objetivo.`;
-    }
-
-    if (/(actualizar|actualizacion|version|descargar|apk)/.test(q)) {
-        return `La Tasa busca y aplica actualizaciones automáticamente al abrirse. También puedes comprobar manualmente en Ajustes (⋯) → Buscar actualización.`;
+        return {
+            text: 'En la pestaña Alertas puedes elegir qué notificaciones push recibir (BCV, Euro, Binance, actualizaciones) y configurar una Meta de Precio.',
+            action: { label: 'Ir a Alertas', tab: 'alerts' },
+        };
     }
 
     if (/(finanza|cashea|krece|ubii|deuda|gasto|tarjeta)/.test(q)) {
-        return `Muy pronto llegará el módulo de Control Financiero a La Tasa para llevar tus cuotas, deudas, pagos y gastos (Cashea, Krece, Ubii, tarjetas de crédito y más). Mantén tus notificaciones activas.`;
+        return {
+            text: 'Muy pronto llega el módulo de Control Financiero a La Tasa: podrás registrar y recibir alertas de cuotas, pagos, deudas y gastos diarios (Cashea, Krece, Ubii, tarjetas de crédito y más).',
+        };
     }
 
-    return `No te entendí bien esa pregunta, pero puedo ayudarte al instante con:\n• "¿Cómo está el dólar BCV?"\n• "¿Cómo está Binance?"\n• "¿Cuánto son 12$ en bolívares?"\n• "5000 bs en dólares"\n• "¿Cuál es la brecha hoy?"\n• "¿Cómo activo el modo navideño?"`;
+    if (/(actualizar|actualizacion|version|descargar|apk)/.test(q)) {
+        return {
+            text: 'La Tasa busca y aplica actualizaciones automáticamente al abrirse. También puedes comprobar manualmente en Ajustes (⋯) → Buscar actualización.',
+            action: { label: 'Abrir Ajustes', openSettings: true },
+        };
+    }
+
+    return {
+        text: `Puedo ayudarte con cualquier cálculo o consulta de La Tasa. Prueba preguntarme:\n• "¿Cuánto son 12$ en bolívares?"\n• "¿Me conviene pagar $50 en bolívares?"\n• "¿Cómo está Binance?"\n• "5000 bs en dólares"\n• "¿Cuánto ha subido el dólar esta semana?"`,
+    };
+}
+
+/**
+ * Consulta inteligente hibrida:
+ * 1) Intenta IA real en el servidor (/api/manguangua con Gemini) si esta configurada.
+ * 2) Si no hay GEMINI_API_KEY o esta offline, responde al instante con el motor local avanzado.
+ */
+export async function askManguanguaSmart(rawQuestion, context = {}, recentMessages = []) {
+    const localResult = askManguanguaLocal(rawQuestion, context);
+
+    const { rates, history = [], valueDate = '', analytics = null } = context;
+    const bcvUsd = parseFloat(rates?.bdv?.usd?.rate) || 0;
+    const bcvEur = parseFloat(rates?.bdv?.eur?.rate) || 0;
+    const binanceUsd = parseFloat(rates?.binance?.usd?.rate) || 0;
+    const binMin = parseFloat(rates?.binance?.usd?.min) || 0;
+    const binMax = parseFloat(rates?.binance?.usd?.max) || 0;
+    const spread = analytics?.spread || (bcvUsd > 0 && binanceUsd > 0
+        ? { diffBs: binanceUsd - bcvUsd, percentage: ((binanceUsd - bcvUsd) / bcvUsd) * 100 }
+        : null);
+
+    try {
+        const res = await axios.post(
+            MANGUANGUA_API_URL,
+            {
+                message: rawQuestion,
+                history: recentMessages.slice(-6).map((m) => ({ from: m.from, text: m.text })),
+                context: {
+                    bcvUsd,
+                    bcvEur,
+                    binanceUsd,
+                    binMin,
+                    binMax,
+                    spreadPct: spread?.percentage ?? null,
+                    spreadBs: spread?.diffBs ?? null,
+                    valueDate,
+                    trendSummary: buildTrendSummary(history),
+                },
+            },
+            { timeout: 6500 }
+        );
+
+        if (res.data?.ok && res.data?.reply) {
+            return {
+                text: res.data.reply,
+                action: localResult.action || null,
+                nextMemory: localResult.nextMemory || null,
+                engine: 'ai',
+            };
+        }
+    } catch {
+        // Fallback silencioso al motor local inteligente
+    }
+
+    return { ...localResult, engine: 'local' };
 }
