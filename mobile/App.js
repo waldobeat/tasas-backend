@@ -6,6 +6,7 @@ import * as Updates from 'expo-updates';
 import * as SplashScreen from 'expo-splash-screen';
 import Constants from 'expo-constants';
 import { StatusBar } from 'expo-status-bar';
+import { Ionicons } from '@expo/vector-icons';
 import { OneSignal, LogLevel } from 'react-native-onesignal';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
@@ -90,6 +91,52 @@ export default function App() {
   const [hasUpdateError, setHasUpdateError] = useState(false);
   const progressAnim = useRef(new Animated.Value(0)).current;
   const lastOtaCheckRef = useRef(0);
+  const autoReloadTriggeredRef = useRef(false);
+
+  // Escucha el estado nativo de expo-updates (ON_LOAD descarga en segundo plano)
+  const {
+    isDownloading: nativeOtaDownloading,
+    isUpdatePending: nativeOtaPending,
+    downloadProgress: nativeOtaProgress,
+    downloadError: nativeOtaError,
+  } = Updates.useUpdates();
+
+  useEffect(() => {
+    if (__DEV__) return;
+
+    if (nativeOtaDownloading) {
+      setShowUpdateModal(true);
+      setIsDownloading(true);
+      setHasUpdateError(false);
+      const pct = typeof nativeOtaProgress === 'number' && nativeOtaProgress > 0 ? nativeOtaProgress : 0.45;
+      setDownloadProgress(pct);
+      progressAnim.setValue(pct);
+    }
+
+    if (nativeOtaPending && !autoReloadTriggeredRef.current) {
+      autoReloadTriggeredRef.current = true;
+      setShowUpdateModal(true);
+      setIsDownloading(false);
+      setIsUpdatePending(true);
+      setHasUpdateError(false);
+      setDownloadProgress(1);
+      progressAnim.setValue(1);
+
+      setTimeout(async () => {
+        try {
+          await Updates.reloadAsync();
+        } catch {
+          // Si falla el reinicio automatico, queda el boton manual en UpdateModal
+        }
+      }, 650);
+    }
+
+    if (nativeOtaError) {
+      setIsDownloading(false);
+      setHasUpdateError(true);
+      setShowUpdateModal(true);
+    }
+  }, [nativeOtaDownloading, nativeOtaPending, nativeOtaProgress, nativeOtaError, progressAnim]);
 
   const checkAndFetchOTA = useCallback(async (manual = false) => {
     if (__DEV__) {
@@ -485,35 +532,42 @@ export default function App() {
           hasTriggeredTarget={Boolean(triggeredTarget)}
         />
 
-        {/* Boton flotante y burbuja de saludo de Manguangua IA */}
+        {/* Boton flotante y saludo limpio de Manguangua IA */}
         {activeTab !== 'chat' && (
           <View style={styles.manguanguaFabWrap} pointerEvents="box-none">
             {showManguanguaGreeting && (
-              <TouchableOpacity
-                activeOpacity={0.9}
-                onPress={() => {
-                  setShowManguanguaGreeting(false);
-                  setShowManguangua(true);
-                }}
+              <View
                 style={[
                   styles.manguanguaBubble,
                   {
                     backgroundColor: activeColors.surface || '#131722',
-                    borderColor: currentTheme.primary + '65',
+                    borderColor: currentTheme.primary + '55',
                   },
                 ]}
               >
-                <Text style={[styles.manguanguaBubbleText, { color: activeColors.textDark }]}>
-                  Hola, soy <Text style={{ color: '#FBBF24', fontWeight: '900' }}>Manguangua</Text> 👋 ¿En qué puedo ayudarte?
-                </Text>
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={() => {
+                    setShowManguanguaGreeting(false);
+                    setShowManguangua(true);
+                  }}
+                  style={{ flex: 1 }}
+                >
+                  <Text style={[styles.manguanguaBubbleTitle, { color: currentTheme.primary }]}>
+                    Manguangua IA
+                  </Text>
+                  <Text style={[styles.manguanguaBubbleText, { color: activeColors.textDark }]}>
+                    Hola, soy Manguangua. ¿En qué puedo ayudarte?
+                  </Text>
+                </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => setShowManguanguaGreeting(false)}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  style={{ paddingLeft: 6 }}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  style={{ paddingLeft: 8 }}
                 >
-                  <Text style={{ color: activeColors.secondary, fontSize: 13, fontWeight: '800' }}>✕</Text>
+                  <Ionicons name="close" size={15} color={activeColors.secondary} />
                 </TouchableOpacity>
-              </TouchableOpacity>
+              </View>
             )}
 
             <TouchableOpacity
@@ -525,14 +579,13 @@ export default function App() {
               style={[
                 styles.manguanguaFab,
                 {
-                  backgroundColor: activeColors.surface || '#131722',
-                  borderColor: '#F59E0B',
-                  shadowColor: '#F59E0B',
+                  backgroundColor: currentTheme.primary,
+                  shadowColor: currentTheme.primary,
                 },
               ]}
             >
-              <Text style={{ fontSize: 25 }}>🥭</Text>
-              <View style={styles.manguanguaDot} />
+              <Ionicons name="chatbubble-ellipses" size={24} color="#090B10" />
+              <View style={[styles.manguanguaDot, { borderColor: activeColors.bg || '#090B10' }]} />
             </TouchableOpacity>
           </View>
         )}
@@ -694,53 +747,57 @@ const styles = StyleSheet.create({
   manguanguaFabWrap: {
     position: 'absolute',
     right: 16,
-    bottom: 92,
-    alignItems: 'flex-end',
-    gap: 8,
+    bottom: 90,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
     zIndex: 60,
   },
   manguanguaBubble: {
     flexDirection: 'row',
     alignItems: 'center',
-    maxWidth: 255,
+    maxWidth: 230,
     paddingHorizontal: 13,
     paddingVertical: 9,
     borderRadius: 18,
-    borderWidth: 1.2,
+    borderWidth: 1,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.32,
+    shadowOpacity: 0.3,
     shadowRadius: 12,
     elevation: 10,
+  },
+  manguanguaBubbleTitle: {
+    fontSize: 10.5,
+    fontWeight: '900',
+    letterSpacing: 0.4,
+    marginBottom: 1,
   },
   manguanguaBubbleText: {
     fontSize: 12,
     fontWeight: '600',
-    lineHeight: 16.5,
-    flexShrink: 1,
+    lineHeight: 16,
   },
   manguanguaFab: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    borderWidth: 2,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.4,
+    shadowOpacity: 0.42,
     shadowRadius: 12,
     elevation: 12,
     position: 'relative',
   },
   manguanguaDot: {
     position: 'absolute',
-    top: 3,
-    right: 3,
+    top: 2,
+    right: 2,
     width: 11,
     height: 11,
     borderRadius: 6,
     backgroundColor: '#22C55E',
     borderWidth: 2,
-    borderColor: '#131722',
   },
 });
