@@ -254,7 +254,7 @@ const MarketTab = ({
                 </View>
             )}
 
-            <AirtmPromoCard activeColors={activeColors} />
+            {/* Publicidad Airtm oculta temporalmente */}
 
             <TouchableOpacity onPress={() => Linking.openURL('https://www.bcv.org.ve')} style={styles.sourceWrap}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 }}>
