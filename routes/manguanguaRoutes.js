@@ -69,19 +69,38 @@ router.post('/manguangua', async (req, res) => {
             { role: 'user', parts: [{ text: userMessage }] }
         ];
 
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const response = await axios.post(
-            endpoint,
-            {
-                system_instruction: { parts: [{ text: systemInstruction }] },
-                contents,
-                generationConfig: {
-                    temperature: 0.4,
-                    maxOutputTokens: 420
-                }
-            },
-            { timeout: 12000 }
-        );
+        const candidateModels = [
+            (process.env.GEMINI_MODEL || '').trim(),
+            'gemini-3.5-flash-lite',
+            'gemini-2.5-flash-lite',
+            'gemini-2.5-flash'
+        ].filter(Boolean);
+
+        let response = null;
+        for (const modelName of candidateModels) {
+            try {
+                const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+                response = await axios.post(
+                    endpoint,
+                    {
+                        system_instruction: { parts: [{ text: systemInstruction }] },
+                        contents,
+                        generationConfig: {
+                            temperature: 0.4,
+                            maxOutputTokens: 420
+                        }
+                    },
+                    { timeout: 12000 }
+                );
+                break;
+            } catch (e) {
+                if (e.response?.status === 404) continue;
+                throw e;
+            }
+        }
+        if (!response) {
+            return res.json({ ok: false, fallback: true });
+        }
 
         const reply = response.data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
         if (!reply) {

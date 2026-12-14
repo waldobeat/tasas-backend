@@ -151,32 +151,55 @@ router.post('/scan-screenshot', requireFinanceAuth, async (req, res) => {
             '- Si la imagen NO contiene ninguna deuda o monto pendiente reconocible, devuelve {"debts":[]}.'
         ].join('\n');
 
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const aiRes = await axios.post(
-            endpoint,
-            {
-                contents: [
-                    {
-                        role: 'user',
-                        parts: [
-                            { text: prompt },
-                            {
-                                inline_data: {
-                                    mime_type: /^image\/(jpeg|jpg|png|webp)$/i.test(mimeType) ? mimeType : 'image/jpeg',
-                                    data: imageBase64
-                                }
+        const candidateModels = [
+            (process.env.GEMINI_MODEL || '').trim(),
+            'gemini-3.5-flash-lite',
+            'gemini-2.5-flash-lite',
+            'gemini-2.5-flash'
+        ].filter(Boolean);
+
+        const requestBody = {
+            contents: [
+                {
+                    role: 'user',
+                    parts: [
+                        { text: prompt },
+                        {
+                            inline_data: {
+                                mime_type: /^image\/(jpeg|jpg|png|webp)$/i.test(mimeType) ? mimeType : 'image/jpeg',
+                                data: imageBase64
                             }
-                        ]
-                    }
-                ],
-                generationConfig: {
-                    temperature: 0.1,
-                    responseMimeType: 'application/json',
-                    maxOutputTokens: 700
+                        }
+                    ]
                 }
-            },
-            { timeout: 22000 }
-        );
+            ],
+            generationConfig: {
+                temperature: 0.1,
+                responseMimeType: 'application/json',
+                maxOutputTokens: 700
+            }
+        };
+
+        let aiRes = null;
+        let lastErr = null;
+        for (const modelName of candidateModels) {
+            try {
+                const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+                aiRes = await axios.post(endpoint, requestBody, { timeout: 22000 });
+                break;
+            } catch (e) {
+                lastErr = e;
+                const status = e.response?.status;
+                if (status === 404 || status === 400) {
+                    console.warn(`⚠️ Modelo ${modelName} no disponible (${status}), probando siguiente...`);
+                    continue;
+                }
+                throw e;
+            }
+        }
+        if (!aiRes) {
+            throw lastErr || new Error('Ningún modelo Gemini respondió.');
+        }
 
         // Destruir referencia de imagen en memoria inmediatamente tras recibir respuesta
         imageBase64 = null;
