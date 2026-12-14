@@ -42,7 +42,7 @@ app.use(express.json());
 // Mount Routes (Tasas)
 app.get('/api/version', (req, res) => res.json({ version: '1.3', timestamp: new Date().toISOString() }));
 app.get('/api/app-version', (req, res) => {
-    const latestBuild = parseInt(process.env.APP_LATEST_BUILD || '4', 10) || 4;
+    const latestBuild = parseInt(process.env.APP_LATEST_BUILD || '6', 10) || 6;
     const minBuild = parseInt(process.env.APP_MIN_BUILD || '4', 10) || 4;
     const forceUpdate = String(process.env.APP_FORCE_UPDATE || 'false').toLowerCase() === 'true';
     res.json({
