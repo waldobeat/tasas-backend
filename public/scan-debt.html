@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Manguangua · Escanear Captura de Deudas</title>
+  <title>Manguangua · Escanear Capturas de Deudas</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -72,13 +72,13 @@
       background: rgba(56,189,248,0.08);
       color: #F8FAFC;
       border-radius: 18px;
-      padding: 24px 16px;
+      padding: 20px 16px;
       text-align: center;
       cursor: pointer;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       font-weight: 800;
       font-size: 15px;
     }
@@ -92,14 +92,63 @@
       display: none;
       flex-direction: column;
       gap: 10px;
-      align-items: center;
     }
-    .preview-box img {
-      max-width: 100%;
-      max-height: 260px;
-      border-radius: 14px;
-      border: 1px solid rgba(255,255,255,0.12);
-      object-fit: contain;
+    .count-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 800;
+      color: #CBD5E1;
+    }
+    .thumbs {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 7px;
+    }
+    .thumb {
+      position: relative;
+      aspect-ratio: 3 / 4;
+      border-radius: 11px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: #090B10;
+    }
+    .thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .thumb-del {
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      border: none;
+      background: rgba(9,11,16,0.85);
+      color: #F8FAFC;
+      font-size: 11px;
+      font-weight: 900;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .thumb-add {
+      aspect-ratio: 3 / 4;
+      border-radius: 11px;
+      border: 1.5px dashed rgba(56,189,248,0.5);
+      background: rgba(56,189,248,0.08);
+      color: #38BDF8;
+      font-size: 22px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
     }
     .btn {
       width: 100%;
@@ -233,34 +282,37 @@
 <body>
   <div class="wrap">
     <div class="card">
-      <div class="badge">📸 Manguangua · Escáner de Deudas</div>
-      <h1>Sube tu captura de pantalla</h1>
+      <div class="badge">📸 Manguangua · Hasta 5 capturas a la vez</div>
+      <h1>Sube tus capturas de deudas</h1>
       <p class="sub">
-        Sube un capture de <strong>Cashea, Krece, Ubii, Shein, tarjetas o notas</strong>. Manguangua detectará automáticamente el comercio, monto, cuotas y fechas.
+        Selecciona <strong>de 1 hasta 5 capturas</strong> (Cashea, Krece, Ubii, Shein, tarjetas o notas). Manguangua detecta montos, cuotas, fechas y cualquier <strong>mora o recargo</strong>.
       </p>
 
       <div class="privacy">
         <span>🔒</span>
-        <div><strong>Privacidad garantizada:</strong> tu captura se analiza solo en memoria y <strong>se destruye automáticamente</strong> apenas se guardan tus deudas.</div>
+        <div><strong>Privacidad garantizada:</strong> cada captura se analiza solo en memoria y <strong>se destruye automáticamente</strong> apenas se guardan tus deudas.</div>
       </div>
 
       <label class="drop-btn" for="fileInput" id="dropLabel">
         <div style="font-size: 30px;">🖼️</div>
-        <div>Elegir captura de la galería</div>
-        <span>PNG, JPG o WEBP · Compresión automática</span>
+        <div>Elegir capturas de la galería (máx. 5)</div>
+        <span>Puedes seleccionar varias a la vez · Compresión automática</span>
       </label>
-      <input type="file" id="fileInput" accept="image/*" />
+      <input type="file" id="fileInput" accept="image/*" multiple />
 
       <div class="preview-box" id="previewBox">
-        <img id="previewImg" alt="Vista previa" />
+        <div class="count-row">
+          <span id="countText">0 / 5 capturas</span>
+          <button type="button" id="clearAllBtn" style="background:none;border:none;color:#94A3B8;font-size:12px;font-weight:700;cursor:pointer;">Quitar todas</button>
+        </div>
+        <div class="thumbs" id="thumbsGrid"></div>
         <button class="btn" id="scanBtn">Analizar y agregar deudas</button>
-        <button class="btn btn-ghost" id="changeBtn" type="button">Cambiar imagen</button>
       </div>
 
       <div class="status" id="statusBox"></div>
 
       <div class="ask-box" id="askProviderBox">
-        <div class="ask-title">🤔 ¿De qué proveedor o empresa es esta deuda?</div>
+        <div class="ask-title" id="askProviderTitle">🤔 ¿De qué proveedor o empresa es esta deuda?</div>
         <div class="ask-sub" id="askProviderSummary"></div>
         <div class="chips" id="providerChips">
           <button type="button" class="chip" data-prov="Cashea">Cashea</button>
@@ -281,6 +333,7 @@
   </div>
 
   <script>
+    const MAX_IMAGES = 5;
     let authToken = '';
     try {
       const hash = window.location.hash || '';
@@ -294,20 +347,33 @@
     const fileInput = document.getElementById('fileInput');
     const dropLabel = document.getElementById('dropLabel');
     const previewBox = document.getElementById('previewBox');
-    const previewImg = document.getElementById('previewImg');
+    const countText = document.getElementById('countText');
+    const thumbsGrid = document.getElementById('thumbsGrid');
+    const clearAllBtn = document.getElementById('clearAllBtn');
     const scanBtn = document.getElementById('scanBtn');
-    const changeBtn = document.getElementById('changeBtn');
     const statusBox = document.getElementById('statusBox');
     const backBtn = document.getElementById('backBtn');
     const askProviderBox = document.getElementById('askProviderBox');
+    const askProviderTitle = document.getElementById('askProviderTitle');
     const askProviderSummary = document.getElementById('askProviderSummary');
     const providerChips = document.getElementById('providerChips');
     const customProviderInput = document.getElementById('customProviderInput');
     const confirmProviderBtn = document.getElementById('confirmProviderBtn');
 
-    let compressedBase64 = '';
+    let selectedImages = []; // Array de dataUrl JPEG comprimidos (max 5)
     let pendingProviderQueue = [];
     let savedSoFar = [];
+    let scanErrors = [];
+
+    function showStatus(type, html) {
+      statusBox.className = 'status ' + type;
+      statusBox.innerHTML = html;
+    }
+
+    if (!authToken) {
+      showStatus('error', 'No se detectó tu sesión de Finanzas. Cierra esta ventana y abre el escáner desde Manguangua.');
+      dropLabel.style.display = 'none';
+    }
 
     providerChips.addEventListener('click', (e) => {
       const btn = e.target.closest('.chip');
@@ -315,6 +381,110 @@
       customProviderInput.value = btn.getAttribute('data-prov') || '';
       providerChips.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
       btn.classList.add('active');
+    });
+
+    function compressImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('No se pudo leer una imagen.'));
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Formato no soportado.'));
+          img.onload = () => {
+            const maxDim = 1280;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              const ratio = Math.min(maxDim / w, maxDim / h);
+              w = Math.round(w * ratio);
+              h = Math.round(h * ratio);
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', 0.80));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderThumbs() {
+      thumbsGrid.innerHTML = '';
+      if (selectedImages.length === 0) {
+        previewBox.style.display = 'none';
+        dropLabel.style.display = 'flex';
+        return;
+      }
+
+      dropLabel.style.display = 'none';
+      previewBox.style.display = 'flex';
+      countText.textContent = selectedImages.length + ' / ' + MAX_IMAGES + ' captura' + (selectedImages.length === 1 ? '' : 's') + ' lista' + (selectedImages.length === 1 ? '' : 's');
+      scanBtn.textContent = selectedImages.length === 1
+        ? 'Analizar y agregar deuda'
+        : ('Analizar ' + selectedImages.length + ' capturas y agregar deudas');
+
+      selectedImages.forEach((src, idx) => {
+        const div = document.createElement('div');
+        div.className = 'thumb';
+        div.innerHTML = '<img src="' + src + '" alt="Captura ' + (idx + 1) + '" /><button type="button" class="thumb-del" data-idx="' + idx + '">✕</button>';
+        thumbsGrid.appendChild(div);
+      });
+
+      if (selectedImages.length < MAX_IMAGES) {
+        const addLabel = document.createElement('label');
+        addLabel.className = 'thumb-add';
+        addLabel.setAttribute('for', 'fileInput');
+        addLabel.textContent = '+';
+        thumbsGrid.appendChild(addLabel);
+      }
+    }
+
+    thumbsGrid.addEventListener('click', (e) => {
+      const btn = e.target.closest('.thumb-del');
+      if (!btn) return;
+      const idx = parseInt(btn.getAttribute('data-idx'), 10);
+      if (Number.isFinite(idx)) {
+        selectedImages.splice(idx, 1);
+        renderThumbs();
+      }
+    });
+
+    clearAllBtn.addEventListener('click', () => {
+      selectedImages = [];
+      fileInput.value = '';
+      statusBox.className = 'status';
+      renderThumbs();
+    });
+
+    fileInput.addEventListener('change', async (ev) => {
+      const files = Array.from(ev.target.files || []);
+      if (files.length === 0) return;
+
+      statusBox.className = 'status';
+      backBtn.style.display = 'none';
+      askProviderBox.style.display = 'none';
+
+      const remainingSlots = MAX_IMAGES - selectedImages.length;
+      const toProcess = files.slice(0, remainingSlots);
+      const ignored = files.length - toProcess.length;
+
+      for (const f of toProcess) {
+        try {
+          const dataUrl = await compressImage(f);
+          selectedImages.push(dataUrl);
+        } catch {}
+      }
+
+      fileInput.value = '';
+      renderThumbs();
+
+      if (ignored > 0) {
+        showStatus('loading', 'ℹ️ Máximo ' + MAX_IMAGES + ' capturas a la vez. Se tomaron las primeras ' + MAX_IMAGES + '.');
+      }
     });
 
     function renderDebtItemHtml(d) {
@@ -334,12 +504,26 @@
     function showNextProviderPrompt() {
       if (pendingProviderQueue.length === 0) {
         askProviderBox.style.display = 'none';
-        const totalUsd = savedSoFar.reduce((s, d) => s + (Number(d.totalAmount) || 0), 0);
+        if (savedSoFar.length === 0) {
+          showStatus(
+            'error',
+            (scanErrors[0] || 'No se encontraron deudas válidas en las capturas.') +
+            '<br><span class="destroyed-pill">🔥 Capturas destruidas</span>'
+          );
+          dropLabel.style.display = 'flex';
+          return;
+        }
+
+        const totalUsd = savedSoFar.reduce((s, d) => s + (Number(d.totalAmount) || 0) + (Number(d.lateFeeUsd) || 0), 0);
+        const warnNote = scanErrors.length > 0
+          ? '<div style="margin-top:6px;font-size:11.5px;color:#FDE68A;">ℹ️ ' + scanErrors.length + ' captura(s) no tenían montos reconocibles.</div>'
+          : '';
         showStatus(
           'ok',
           '<strong>✅ ¡Listo! Se guardaron ' + savedSoFar.length + ' deuda(s) ($' + totalUsd.toFixed(2) + ' USD)</strong>' +
           '<div class="debt-list">' + savedSoFar.map(renderDebtItemHtml).join('') + '</div>' +
-          '<span class="destroyed-pill">🔥 Captura destruida automáticamente</span>'
+          warnNote +
+          '<span class="destroyed-pill">🔥 Todas las capturas fueron destruidas automáticamente</span>'
         );
         backBtn.style.display = 'block';
         dropLabel.style.display = 'flex';
@@ -352,6 +536,9 @@
         ? (' · <strong style="color:#FCA5A5;">⚠️ ' + (moraVal > 0 ? ('Mora/Recargo: $' + moraVal.toFixed(2)) : 'Tiene cuotas en retraso') + '</strong>')
         : '';
       const datesText = item.firstDueDate ? (' · Fecha: ' + item.firstDueDate) : '';
+      askProviderTitle.textContent = pendingProviderQueue.length > 1
+        ? ('🤔 ¿De qué empresa es esta deuda? (faltan ' + pendingProviderQueue.length + ')')
+        : '🤔 ¿De qué proveedor o empresa es esta deuda?';
       askProviderSummary.innerHTML =
         'Detecté <strong>$' + Number(item.totalAmount || 0).toFixed(2) + ' USD</strong> en <strong>' +
         (item.installmentsCount || 1) + ' cuota(s)</strong>' + datesText + overdueText +
@@ -401,123 +588,61 @@
       }
     });
 
-    function showStatus(type, html) {
-      statusBox.className = 'status ' + type;
-      statusBox.innerHTML = html;
-    }
-
-    if (!authToken) {
-      showStatus('error', 'No se detectó tu sesión de Finanzas. Cierra esta ventana y abre el escáner desde Manguangua.');
-      dropLabel.style.display = 'none';
-    }
-
-    function compressImage(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
-        reader.onload = (e) => {
-          const img = new Image();
-          img.onerror = () => reject(new Error('Formato de imagen no soportado.'));
-          img.onload = () => {
-            const maxDim = 1280;
-            let w = img.width;
-            let h = img.height;
-            if (w > maxDim || h > maxDim) {
-              const ratio = Math.min(maxDim / w, maxDim / h);
-              w = Math.round(w * ratio);
-              h = Math.round(h * ratio);
-            }
-            const canvas = document.createElement('canvas');
-            canvas.width = w;
-            canvas.height = h;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, w, h);
-            const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
-            resolve(dataUrl);
-          };
-          img.src = e.target.result;
-        };
-        reader.readAsDataURL(file);
-      });
-    }
-
-    fileInput.addEventListener('change', async (ev) => {
-      const file = ev.target.files && ev.target.files[0];
-      if (!file) return;
-      statusBox.className = 'status';
-      backBtn.style.display = 'none';
-      try {
-        const dataUrl = await compressImage(file);
-        compressedBase64 = dataUrl;
-        previewImg.src = dataUrl;
-        dropLabel.style.display = 'none';
-        previewBox.style.display = 'flex';
-      } catch (err) {
-        showStatus('error', err.message || 'Error procesando la captura.');
-      }
-    });
-
-    changeBtn.addEventListener('click', () => {
-      compressedBase64 = '';
-      previewImg.src = '';
-      fileInput.value = '';
-      previewBox.style.display = 'none';
-      dropLabel.style.display = 'flex';
-      statusBox.className = 'status';
-    });
-
     scanBtn.addEventListener('click', async () => {
-      if (!compressedBase64 || !authToken) return;
-      scanBtn.disabled = true;
-      changeBtn.disabled = true;
-      showStatus('loading', '⏳ Manguangua está leyendo tu captura y sacando las cuentas...');
+      if (selectedImages.length === 0 || !authToken) return;
 
-      try {
-        const res = await fetch('/api/finance-v2/scan-screenshot', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer ' + authToken
-          },
-          body: JSON.stringify({
-            imageBase64: compressedBase64,
-            mimeType: 'image/jpeg'
-          })
-        });
-        const data = await res.json();
+      const batch = [...selectedImages];
+      selectedImages = [];
+      renderThumbs();
 
-        // Destruir la imagen tambien en el navegador inmediatamente
-        compressedBase64 = '';
-        previewImg.src = '';
-        fileInput.value = '';
-        previewBox.style.display = 'none';
+      savedSoFar = [];
+      pendingProviderQueue = [];
+      scanErrors = [];
+      dropLabel.style.display = 'none';
+      backBtn.style.display = 'none';
 
-        if (!res.ok || !data.ok) {
-          dropLabel.style.display = 'flex';
-          showStatus('error', (data.error || 'No se pudo procesar la captura.') + '<br><span class="destroyed-pill">🔥 Captura destruida</span>');
-          return;
+      for (let i = 0; i < batch.length; i++) {
+        showStatus(
+          'loading',
+          '⏳ Analizando captura <strong>' + (i + 1) + ' de ' + batch.length + '</strong>...' +
+          (savedSoFar.length > 0 ? ('<br>✅ Llevas ' + savedSoFar.length + ' deuda(s) agregada(s).') : '')
+        );
+
+        try {
+          const res = await fetch('/api/finance-v2/scan-screenshot', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ' + authToken
+            },
+            body: JSON.stringify({
+              imageBase64: batch[i],
+              mimeType: 'image/jpeg'
+            })
+          });
+          // Destruir inmediatamente la copia en memoria del navegador
+          batch[i] = null;
+
+          const data = await res.json();
+          if (res.ok && data.ok) {
+            if (Array.isArray(data.createdDebts)) savedSoFar.push(...data.createdDebts);
+            if (Array.isArray(data.needsProviderDebts)) pendingProviderQueue.push(...data.needsProviderDebts);
+          } else {
+            scanErrors.push(data.error || ('Captura #' + (i + 1) + ' sin deudas detectadas.'));
+          }
+        } catch {
+          batch[i] = null;
+          scanErrors.push('Sin conexión al procesar captura #' + (i + 1));
         }
-
-        savedSoFar = Array.isArray(data.createdDebts) ? [...data.createdDebts] : [];
-        pendingProviderQueue = Array.isArray(data.needsProviderDebts) ? [...data.needsProviderDebts] : [];
-
-        if (pendingProviderQueue.length > 0) {
-          showStatus(
-            'loading',
-            '🔥 <strong>Captura destruida.</strong> Extraje tus cuotas y montos; solo falta confirmar el proveedor:'
-          );
-          showNextProviderPrompt();
-          return;
-        }
-
-        showNextProviderPrompt();
-      } catch (err) {
-        showStatus('error', 'Sin conexión con el servidor. Intenta de nuevo.');
-        previewBox.style.display = 'flex';
-      } finally {
-        scanBtn.disabled = false;
-        changeBtn.disabled = false;
       }
+
+      if (pendingProviderQueue.length > 0) {
+        showStatus(
+          'loading',
+          '🔥 <strong>Capturas destruidas.</strong> Solo falta confirmar el proveedor de ' + pendingProviderQueue.length + ' deuda(s):'
+        );
+      }
+      showNextProviderPrompt();
     });
 
     backBtn.addEventListener('click', () => {
