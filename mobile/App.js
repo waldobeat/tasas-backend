@@ -84,22 +84,32 @@ export default function App() {
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState(0);
   const [isUpdatePending, setIsUpdatePending] = useState(false);
+  const [hasUpdateError, setHasUpdateError] = useState(false);
   const progressAnim = useRef(new Animated.Value(0)).current;
 
   const checkAndFetchOTA = useCallback(async (manual = false) => {
     if (__DEV__) {
       return { status: 'dev' };
     }
+    let updateWasAvailable = false;
     try {
-      const update = await Updates.checkForUpdateAsync();
+      setHasUpdateError(false);
+      const update = await Promise.race([
+        Updates.checkForUpdateAsync(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 12000)),
+      ]);
       if (update.isAvailable) {
+        updateWasAvailable = true;
         setShowUpdateModal(true);
         setIsDownloading(true);
         setIsUpdatePending(false);
         setDownloadProgress(0.35);
         progressAnim.setValue(0.35);
 
-        await Updates.fetchUpdateAsync();
+        await Promise.race([
+          Updates.fetchUpdateAsync(),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('fetch_timeout')), 25000)),
+        ]);
 
         setDownloadProgress(1);
         Animated.timing(progressAnim, { toValue: 1, duration: 400, useNativeDriver: false }).start();
@@ -111,8 +121,10 @@ export default function App() {
     } catch (e) {
       console.log('Update check error:', e?.message);
       setIsDownloading(false);
-      if (manual) {
-        setShowUpdateModal(false);
+      setIsUpdatePending(false);
+      if (updateWasAvailable || manual) {
+        setHasUpdateError(true);
+        setShowUpdateModal(true);
       }
       return { status: 'error', message: e?.message };
     }
@@ -315,10 +327,12 @@ export default function App() {
           isDownloading={isDownloading}
           downloadProgress={downloadProgress}
           isUpdatePending={isUpdatePending}
+          hasUpdateError={hasUpdateError}
           progressAnim={progressAnim}
           activeColors={activeColors}
           theme={currentTheme}
-          onClose={() => setShowUpdateModal(false)}
+          onRetry={() => checkAndFetchOTA(true)}
+          onClose={() => { setShowUpdateModal(false); setHasUpdateError(false); }}
         />
       </SafeAreaProvider>
     );
@@ -333,10 +347,12 @@ export default function App() {
           isDownloading={isDownloading}
           downloadProgress={downloadProgress}
           isUpdatePending={isUpdatePending}
+          hasUpdateError={hasUpdateError}
           progressAnim={progressAnim}
           activeColors={activeColors}
           theme={currentTheme}
-          onClose={() => setShowUpdateModal(false)}
+          onRetry={() => checkAndFetchOTA(true)}
+          onClose={() => { setShowUpdateModal(false); setHasUpdateError(false); }}
         />
       </SafeAreaProvider>
     );
@@ -512,10 +528,12 @@ export default function App() {
           isDownloading={isDownloading}
           downloadProgress={downloadProgress}
           isUpdatePending={isUpdatePending}
+          hasUpdateError={hasUpdateError}
           progressAnim={progressAnim}
           activeColors={activeColors}
           theme={currentTheme}
-          onClose={() => setShowUpdateModal(false)}
+          onRetry={() => checkAndFetchOTA(true)}
+          onClose={() => { setShowUpdateModal(false); setHasUpdateError(false); }}
         />
 
         {showCookies && (
