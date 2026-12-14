@@ -6,7 +6,7 @@ const MANGUANGUA_API_URL = 'https://tasas-backend.onrender.com/api/manguangua';
 const FINANCE_API_URL = 'https://tasas-backend.onrender.com/api/finance-v2';
 const FINANCE_SESSION_KEY = 'latasa_finance_session_v1';
 
-const FINANCE_QUERY_REGEX = /\b(finanza|finanzas|cashea|krece|ubii|deuda|deudas|debo|cuota|cuotas|vencimiento|vence|vencen|prestamo|prestamos|tarjeta|tarjetas|mis pagos|mi saldo|cuanto debo|que debo|pendiente|pendientes|gasto|gastos|saca las cuentas|sacar las cuentas|agregaste|anotaste|guardaste|ya pague|pague la cuota|ponle fecha|elimina|eliminar|borra|borrar|quita|quitar)\b/i;
+const FINANCE_QUERY_REGEX = /\b(finanza|finanzas|cashea|krece|ubii|deuda|deudas|debo|cuota|cuotas|vencimiento|vence|vencen|vencida|vencidas|atrasada|atrasadas|retraso|mora|recargo|recargos|al dia|prestamo|prestamos|tarjeta|tarjetas|mis pagos|mi saldo|cuanto debo|que debo|pendiente|pendientes|gasto|gastos|saca las cuentas|sacar las cuentas|agregaste|anotaste|guardaste|ya pague|pague la cuota|ponle fecha|elimina|eliminar|borra|borrar|quita|quitar)\b/i;
 const DEBT_ADD_INTENT_REGEX = /\b(debo|agrega|agregame|anota|anotame|registra|registrame|apunta|apuntame|nueva deuda|tengo una deuda|tengo deuda|me prestaron|me fiaron|compre en cashea|compre en krece|saque en|saque|prestamo)\b/i;
 const CURRENCY_STOP_WORDS = new Set([
     'bs', 'bolivar', 'bolivares', 'ves', 'usd', 'usdt', 'dolar', 'dolares',
@@ -286,15 +286,29 @@ async function apiDeleteDebt(token, debtId) {
 
 function summarizeDebtsTotals(debts = [], bcvUsd = 0, binanceUsd = 0) {
     const activeDebts = (debts || []).filter((d) => d && !d.completed);
+    const todayIso = toIsoDate(new Date());
     let totalPendingUsd = 0;
+    let totalLateFeeUsd = 0;
+    let overdueCount = 0;
+    let overdueUsd = 0;
     let nextDue = null;
     const detailLines = [];
 
     for (const debt of activeDebts) {
         const list = Array.isArray(debt.installments) ? debt.installments : [];
         const pendingInsts = list.filter((i) => !i.paid);
-        const debtRem = pendingInsts.reduce((acc, i) => acc + (Number(i.amount ?? i.amountUsd ?? 0)), 0);
+        const instRem = pendingInsts.reduce((acc, i) => acc + (Number(i.amount ?? i.amountUsd ?? 0)), 0);
+        const mora = Number(debt.lateFeeUsd || 0);
+        const debtRem = instRem + mora;
         totalPendingUsd += debtRem;
+        totalLateFeeUsd += mora;
+
+        const overdueInsts = pendingInsts.filter((i) => Boolean(i.overdue) || (i.dueDate && String(i.dueDate) < todayIso));
+        const debtHasOverdue = overdueInsts.length > 0 || mora > 0 || Boolean(debt.hasOverdue);
+        if (overdueInsts.length > 0) {
+            overdueCount += overdueInsts.length;
+            overdueUsd += overdueInsts.reduce((acc, i) => acc + (Number(i.amount ?? i.amountUsd ?? 0)), 0);
+        }
 
         const withDate = pendingInsts
             .filter((i) => Boolean(i.dueDate))
@@ -306,20 +320,28 @@ function summarizeDebtsTotals(debts = [], bcvUsd = 0, binanceUsd = 0) {
                 description: debt.description,
                 amount: Number(nextInst.amount ?? nextInst.amountUsd ?? 0),
                 dueDate: nextInst.dueDate,
+                isOverdue: Boolean(nextInst.overdue) || String(nextInst.dueDate) < todayIso,
             };
         }
 
-        const dateTag = nextInst ? ` · próx. ${nextInst.dueDate}` : ' · sin fecha';
+        const moraTag = mora > 0 ? ` + $${formatNumber(mora)} mora` : '';
+        const statusTag = debtHasOverdue
+            ? ' · ⚠️ VENCIDA'
+            : (nextInst ? ` · próx. ${nextInst.dueDate}` : ' · sin fecha');
         detailLines.push(
-            `• ${debt.provider}: $${formatNumber(debtRem)} (${pendingInsts.length} cuota${pendingInsts.length === 1 ? '' : 's'}${dateTag})`
+            `• ${debt.provider}: $${formatNumber(debtRem)} (${pendingInsts.length} cuota${pendingInsts.length === 1 ? '' : 's'}${moraTag}${statusTag})`
         );
     }
 
-    const totalLines = [`Total acumulado: $${formatNumber(totalPendingUsd)} USD`];
+    const totalLines = [
+        totalLateFeeUsd > 0
+            ? `Total acumulado (incl. $${formatNumber(totalLateFeeUsd)} mora): $${formatNumber(totalPendingUsd)} USD`
+            : `Total acumulado: $${formatNumber(totalPendingUsd)} USD`,
+    ];
     if (bcvUsd > 0) totalLines.push(`• A tasa BCV: ${formatNumber(totalPendingUsd * bcvUsd)} Bs`);
     if (binanceUsd > 0) totalLines.push(`• A Binance P2P: ${formatNumber(totalPendingUsd * binanceUsd)} Bs`);
 
-    return { activeDebts, totalPendingUsd, nextDue, detailLines, totalLines };
+    return { activeDebts, totalPendingUsd, totalLateFeeUsd, overdueCount, overdueUsd, nextDue, detailLines, totalLines };
 }
 
 function buildFinanceReply(rawQuestion, snapshot, bcvUsd, binanceUsd) {
@@ -355,20 +377,31 @@ function buildFinanceReply(rawQuestion, snapshot, bcvUsd, binanceUsd) {
         ? activeDebts.filter((d) => stripAccents(d.provider || '') === stripAccents(matchedDebtProv.provider || ''))
         : activeDebts;
 
-    const { totalPendingUsd, nextDue, detailLines } = summarizeDebtsTotals(filtered, bcvUsd, binanceUsd);
+    const { totalPendingUsd, totalLateFeeUsd, overdueCount, overdueUsd, nextDue, detailLines } = summarizeDebtsTotals(filtered, bcvUsd, binanceUsd);
+    const hasAlerts = overdueCount > 0 || totalLateFeeUsd > 0;
 
-    const lines = [
-        matchedDebtProv
+    const headerLine = hasAlerts
+        ? `⚠️ Atención ${firstName}, tienes pagos vencidos / mora${matchedDebtProv ? ` en ${matchedDebtProv.provider}` : ''}:`
+        : (matchedDebtProv
             ? `Resumen de ${matchedDebtProv.provider}, ${firstName}:`
-            : `Tus cuentas al día, ${firstName}:`,
-        `Total pendiente: $${formatNumber(totalPendingUsd)} USD`,
-    ];
+            : `✅ Vas al día con tus cuotas, ${firstName}:`);
+
+    const lines = [headerLine];
+    if (overdueCount > 0) {
+        lines.push(`• Cuotas vencidas: ${overdueCount} ($${formatNumber(overdueUsd)} USD)`);
+    }
+    if (totalLateFeeUsd > 0) {
+        lines.push(`• Mora / Recargos: $${formatNumber(totalLateFeeUsd)} USD`);
+    }
+    lines.push(`Total pendiente${totalLateFeeUsd > 0 ? ' (incl. mora)' : ''}: $${formatNumber(totalPendingUsd)} USD`);
     if (bcvUsd > 0) lines.push(`• A tasa BCV: ${formatNumber(totalPendingUsd * bcvUsd)} Bs`);
     if (binanceUsd > 0) lines.push(`• A Binance P2P: ${formatNumber(totalPendingUsd * binanceUsd)} Bs`);
 
     if (nextDue) {
         lines.push(
-            `\nPróximo vencimiento: ${nextDue.provider} · $${formatNumber(nextDue.amount)} (${nextDue.dueDate})`
+            nextDue.isOverdue
+                ? `\n⚠️ Cuota vencida prioritaria: ${nextDue.provider} · $${formatNumber(nextDue.amount)} (venció ${nextDue.dueDate})`
+                : `\nPróximo vencimiento: ${nextDue.provider} · $${formatNumber(nextDue.amount)} (${nextDue.dueDate})`
         );
     }
 

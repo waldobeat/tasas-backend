@@ -241,7 +241,12 @@ async function createDebt(uid, payload = {}) {
 
     const effectiveCount = installments.length;
     const hasAnyDate = installments.some((i) => Boolean(i.dueDate));
-    const hasOverdue = Boolean(payload.hasOverdue) || installments.some((i) => Boolean(i.overdue));
+    const lateFeeRaw = parseFloat(String(payload.lateFeeUsd || '0').replace(',', '.'));
+    const lateFeeUsd = Number.isFinite(lateFeeRaw) && lateFeeRaw > 0 ? Number(lateFeeRaw.toFixed(2)) : 0;
+    const todayIso = getCaracasTodayIso();
+    const hasOverdue = Boolean(payload.hasOverdue)
+        || lateFeeUsd > 0
+        || installments.some((i) => Boolean(i.overdue) || (!i.paid && i.dueDate && i.dueDate < todayIso));
     const now = Date.now();
     const db = getDatabaseInstance();
 
@@ -258,6 +263,7 @@ async function createDebt(uid, payload = {}) {
         provider,
         description: description || provider,
         totalAmount: Number(totalAmount.toFixed(2)),
+        lateFeeUsd,
         installmentsCount: effectiveCount,
         intervalDays,
         hasDueDate: hasAnyDate,

@@ -216,13 +216,26 @@ const FinanceTab = ({ rates, activeColors, theme, onOpenManguangua, refreshKey =
 
     const summary = useMemo(() => {
         let pendingUsd = 0;
+        let totalLateFeeUsd = 0;
+        let overdueCount = 0;
         let nextDue = null;
+        const todayStr = new Date().toISOString().split('T')[0];
 
         for (const d of debts) {
+            if (!d.completed) {
+                const mora = Number(d.lateFeeUsd || 0);
+                if (mora > 0) {
+                    totalLateFeeUsd += mora;
+                    pendingUsd += mora;
+                }
+            }
             const list = Array.isArray(d.installments) ? d.installments : [];
             for (const c of list) {
                 if (!c.paid) {
                     pendingUsd += Number(c.amount) || 0;
+                    if (c.overdue || (c.dueDate && c.dueDate < todayStr)) {
+                        overdueCount += 1;
+                    }
                     if (c.dueDate && (!nextDue || c.dueDate < nextDue.dueDate)) {
                         nextDue = {
                             provider: d.provider,
@@ -236,7 +249,7 @@ const FinanceTab = ({ rates, activeColors, theme, onOpenManguangua, refreshKey =
             }
         }
 
-        return { pendingUsd, nextDue };
+        return { pendingUsd, totalLateFeeUsd, overdueCount, nextDue };
     }, [debts]);
 
     if (hydrating) {
@@ -436,6 +449,16 @@ const FinanceTab = ({ rates, activeColors, theme, onOpenManguangua, refreshKey =
                     </View>
                 </View>
 
+                {(summary.overdueCount > 0 || summary.totalLateFeeUsd > 0) && (
+                    <View style={[styles.overdueSummaryBanner]}>
+                        <Ionicons name="warning" size={16} color="#FCA5A5" />
+                        <Text style={styles.overdueSummaryText} numberOfLines={2}>
+                            {summary.overdueCount > 0 ? `${summary.overdueCount} cuota(s) vencida(s)` : 'Pago con retraso'}
+                            {summary.totalLateFeeUsd > 0 ? ` · Mora/Recargo: $${formatNumber(summary.totalLateFeeUsd)} USD` : ''}
+                        </Text>
+                    </View>
+                )}
+
                 {summary.nextDue && (
                     <View style={[styles.nextDueBanner, { backgroundColor: surfaceAlt }]}>
                         <Ionicons
@@ -483,15 +506,30 @@ const FinanceTab = ({ rates, activeColors, theme, onOpenManguangua, refreshKey =
                     const paidCount = list.filter((c) => c.paid).length;
                     const totalCount = list.length || 1;
                     const nextCuota = list.find((c) => !c.paid);
-                    const remainingUsd = list.reduce((sum, c) => sum + (c.paid ? 0 : Number(c.amount) || 0), 0);
+                    const mora = debt.completed ? 0 : Number(debt.lateFeeUsd || 0);
+                    const remainingUsd = list.reduce((sum, c) => sum + (c.paid ? 0 : Number(c.amount) || 0), 0) + mora;
+                    const hasOverdueInst = !debt.completed && (
+                        mora > 0
+                        || Boolean(debt.hasOverdue)
+                        || list.some((c) => !c.paid && (c.overdue || (c.dueDate && daysUntil(c.dueDate) < 0)))
+                    );
                     const pColor = PROVIDER_COLORS[debt.provider] || accent;
                     const pct = Math.round((paidCount / totalCount) * 100);
 
                     return (
-                        <View key={debt.id} style={[styles.debtCard, { backgroundColor: surface, borderColor: border }]}>
+                        <View key={debt.id} style={[styles.debtCard, { backgroundColor: surface, borderColor: hasOverdueInst ? 'rgba(239,68,68,0.45)' : border }]}>
                             <View style={styles.debtTop}>
-                                <View style={[styles.providerBadge, { backgroundColor: pColor + '20', borderColor: pColor + '50' }]}>
-                                    <Text style={[styles.providerBadgeText, { color: pColor }]}>{debt.provider}</Text>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                    <View style={[styles.providerBadge, { backgroundColor: pColor + '20', borderColor: pColor + '50' }]}>
+                                        <Text style={[styles.providerBadgeText, { color: pColor }]}>{debt.provider}</Text>
+                                    </View>
+                                    {hasOverdueInst && (
+                                        <View style={styles.overdueTag}>
+                                            <Text style={styles.overdueTagText}>
+                                                {mora > 0 ? `⚠️ Mora +$${formatNumber(mora)}` : '⚠️ Vencida'}
+                                            </Text>
+                                        </View>
+                                    )}
                                 </View>
                                 <TouchableOpacity onPress={() => handleDeleteDebt(debt)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
                                     <Ionicons name="trash-outline" size={16} color={textSub} />
@@ -580,6 +618,10 @@ const styles = StyleSheet.create({
     equivVal: { fontSize: 13, fontWeight: '800' },
     nextDueBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 12, marginTop: 2 },
     nextDueText: { flex: 1, fontSize: 11.8, lineHeight: 16.5 },
+    overdueSummaryBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 12, backgroundColor: 'rgba(239,68,68,0.16)', borderWidth: 1, borderColor: 'rgba(239,68,68,0.42)' },
+    overdueSummaryText: { flex: 1, color: '#FCA5A5', fontSize: 12, fontWeight: '800', lineHeight: 16.5 },
+    overdueTag: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(239,68,68,0.18)', borderWidth: 1, borderColor: 'rgba(239,68,68,0.45)' },
+    overdueTagText: { color: '#FCA5A5', fontSize: 10.5, fontWeight: '900' },
     sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 4 },
     sectionTitle: { fontSize: 15.5, fontWeight: '800' },
     emptyCard: { borderRadius: 22, borderWidth: 1, padding: 20, alignItems: 'center', gap: 8 },

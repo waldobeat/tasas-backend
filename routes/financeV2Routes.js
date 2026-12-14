@@ -140,15 +140,18 @@ router.post('/scan-screenshot', requireFinanceAuth, async (req, res) => {
         const prompt = [
             `Eres Manguangua, experto en finanzas venezolanas. Hoy es ${todayIso}.`,
             'Analiza esta captura de pantalla (puede ser Cashea, Krece, Ubii, Shein, tarjeta de crédito, banco, factura o lista de deudas).',
-            'Extrae TODAS las deudas, cuotas pendientes Y CUOTAS EN RETRASO/VENCIDAS/MORA que aparezcan en la imagen.',
+            'IMPORTANTE: Extrae TODAS las cuotas pendientes, TODAS las cuotas vencidas/atrasadas Y CUALQUIER RECARGO O MORA.',
+            'Regla clave sobre MORA:',
+            '- TODO texto como "recargo", "por demorarte", "por retraso", "cargo por demora", "mora", "interés de mora", "penalización", "comisión por retraso" ES MORA. Extrae ese monto exacto en "lateFeeUsd".',
+            '- Ejemplo: si dice "por demorarte debes $4 de recargo", entonces "lateFeeUsd": 4 y "hasOverdue": true.',
             'Devuelve EXCLUSIVAMENTE un JSON válido sin texto extra ni bloques markdown, con esta estructura exacta:',
-            '{"debts":[{"provider":"Nombre exacto del comercio/app si aparece visible (ej. Cashea, Krece, Ubii, Shein, Banesco) o null si NO se ve claro de qué empresa/app es","description":"Breve descripción o comercio de la compra","totalAmount":26.50,"installmentsCount":3,"intervalDays":14,"firstDueDate":"YYYY-MM-DD o null","hasOverdue":false,"installments":[{"amount":8.83,"dueDate":"YYYY-MM-DD o null","overdue":false}]}]}',
-            'Reglas MUY importantes:',
-            '- Si la captura NO muestra claramente el nombre del proveedor/empresa (Cashea, Krece, Ubii, banco, tienda, etc.), pon "provider": null. NO inventes ni adivines el proveedor.',
-            '- Incluye TODAS las cuotas pendientes, incluyendo las que estén VENCIDAS o EN RETRASO/MORA (márcalas con "overdue": true y "hasOverdue": true, manteniendo su fecha real aunque sea anterior a hoy).',
-            '- Si la imagen lista cuotas individuales con sus montos y fechas exactas, llena el arreglo "installments" con cada cuota pendiente en orden cronológico.',
-            '- totalAmount debe ser la suma total pendiente en USD (incluyendo cuotas vencidas/mora si aparecen).',
-            '- Si no se ve ninguna fecha clara, pon dueDate: null y firstDueDate: null (NO inventes fechas).',
+            '{"debts":[{"provider":"Nombre exacto del comercio/app si aparece visible (ej. Cashea, Krece, Ubii, Shein, Banesco) o null si NO se ve claro de qué empresa/app es","description":"Breve descripción o comercio de la compra","totalAmount":26.50,"lateFeeUsd":4.00,"installmentsCount":3,"intervalDays":14,"firstDueDate":"YYYY-MM-DD o null","hasOverdue":true,"installments":[{"amount":8.83,"dueDate":"YYYY-MM-DD o null","overdue":true}]}]}',
+            'Más reglas obligatorias:',
+            '- Si la captura NO muestra claramente el nombre del proveedor/empresa (Cashea, Krece, Ubii, banco, tienda, etc.), pon "provider": null. NO adivines el proveedor.',
+            '- Incluye TODAS las cuotas pendientes (tanto vencidas/atrasadas como próximas). Marca cada cuota vencida con "overdue": true y mantén su fecha real aunque sea anterior a hoy.',
+            '- totalAmount es la suma de las cuotas pendientes (sin duplicar lateFeeUsd, porque lateFeeUsd se guarda aparte para mostrarlo como Mora/Recargo). Si solo aparece un recargo/mora sin cuota separada, pon ese monto en totalAmount y también en lateFeeUsd.',
+            '- Si no hay recargo ni mora visible, pon "lateFeeUsd": 0.',
+            '- Si no se ve ninguna fecha clara, pon dueDate: null y firstDueDate: null.',
             '- Si la imagen NO contiene ninguna deuda o monto pendiente reconocible, devuelve {"debts":[]}.'
         ].join('\n');
 
@@ -233,13 +236,18 @@ router.post('/scan-screenshot', requireFinanceAuth, async (req, res) => {
             const customInstallments = Array.isArray(item?.installments) && item.installments.length > 0
                 ? item.installments
                 : null;
+            const lateFeeRaw = parseFloat(String(item?.lateFeeUsd ?? '0').replace(',', '.'));
+            const lateFeeUsd = Number.isFinite(lateFeeRaw) && lateFeeRaw > 0 ? Number(lateFeeRaw.toFixed(2)) : 0;
             const hasValidDate = Boolean(item?.firstDueDate && /^\d{4}-\d{2}-\d{2}$/.test(String(item.firstDueDate)));
-            const hasOverdue = Boolean(item?.hasOverdue) || (customInstallments ? customInstallments.some((c) => Boolean(c?.overdue)) : false);
+            const hasOverdue = Boolean(item?.hasOverdue)
+                || lateFeeUsd > 0
+                || (customInstallments ? customInstallments.some((c) => Boolean(c?.overdue) || (c?.dueDate && String(c.dueDate) < todayIso)) : false);
 
             const normalizedPayload = {
                 provider: isUnknownProvider ? null : rawProv.slice(0, 32),
                 description: String(item?.description || rawProv || '').trim().slice(0, 80),
                 totalAmount: Number(amt.toFixed(2)),
+                lateFeeUsd,
                 installmentsCount: customInstallments
                     ? customInstallments.length
                     : Math.min(Math.max(parseInt(item?.installmentsCount || '1', 10) || 1, 1), 36),

@@ -321,12 +321,14 @@
       const insts = Array.isArray(d.installments) ? d.installments : [];
       const overdueCount = insts.filter((i) => i.overdue).length;
       const nextDate = insts.find((i) => i.dueDate)?.dueDate;
-      const overdueBadge = (d.hasOverdue || overdueCount > 0)
-        ? '<span class="overdue-pill">⚠️ Con retraso</span>'
+      const mora = Number(d.lateFeeUsd || 0);
+      const overdueBadge = (d.hasOverdue || overdueCount > 0 || mora > 0)
+        ? '<span class="overdue-pill">⚠️ ' + (mora > 0 ? ('Mora $' + mora.toFixed(2)) : 'Con retraso') + '</span>'
         : '';
+      const totalWithMora = (Number(d.totalAmount || 0) + mora).toFixed(2);
       return '<div class="debt-item"><div><strong>' + d.provider + '</strong>' + overdueBadge + '<small>' +
-        (d.installmentsCount || 1) + ' cuota(s) · ' + (nextDate ? 'Próx. ' + nextDate + ' 🔔' : 'Sin fecha (sin aviso)') +
-        '</small></div><strong>$' + Number(d.totalAmount || 0).toFixed(2) + '</strong></div>';
+        (d.installmentsCount || 1) + ' cuota(s) · ' + (nextDate ? 'Fecha: ' + nextDate + ' 🔔' : 'Sin fecha (sin aviso)') +
+        '</small></div><strong>$' + totalWithMora + '</strong></div>';
     }
 
     function showNextProviderPrompt() {
@@ -345,7 +347,10 @@
       }
 
       const item = pendingProviderQueue[0];
-      const overdueText = item.hasOverdue ? ' · <strong style="color:#FCA5A5;">⚠️ Tiene cuotas en retraso</strong>' : '';
+      const moraVal = Number(item.lateFeeUsd || 0);
+      const overdueText = (item.hasOverdue || moraVal > 0)
+        ? (' · <strong style="color:#FCA5A5;">⚠️ ' + (moraVal > 0 ? ('Mora/Recargo: $' + moraVal.toFixed(2)) : 'Tiene cuotas en retraso') + '</strong>')
+        : '';
       const datesText = item.firstDueDate ? (' · Fecha: ' + item.firstDueDate) : '';
       askProviderSummary.innerHTML =
         'Detecté <strong>$' + Number(item.totalAmount || 0).toFixed(2) + ' USD</strong> en <strong>' +
