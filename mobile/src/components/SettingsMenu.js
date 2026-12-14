@@ -136,9 +136,50 @@ const SettingsMenu = ({
                             </View>
 
                             <View style={{ padding: scale(12), borderBottomWidth: 1, borderBottomColor: activeColors.border }}>
+                                <Text style={{ marginBottom: 10, color: activeColors.textDark, fontWeight: '700' }}>🎄 Modo Navideño</Text>
+                                <View style={{ flexDirection: 'row', gap: 8 }}>
+                                    {[
+                                        { key: 'DEFAULT', label: 'Normal', accent: '#38BDF8' },
+                                        { key: 'CHRISTMAS_CLASSIC', label: '🎄 Clásica', accent: '#E11D48' },
+                                        { key: 'CHRISTMAS_GOLD', label: '✨ Dorada', accent: '#F59E0B' },
+                                    ].map(opt => {
+                                        const isSelected = opt.key === 'DEFAULT'
+                                            ? !THEMES[activeThemeKey]?.isChristmas
+                                            : activeThemeKey === opt.key;
+                                        return (
+                                            <TouchableOpacity
+                                                key={opt.key}
+                                                onPress={() => changeTheme(opt.key)}
+                                                style={{
+                                                    flex: 1,
+                                                    paddingVertical: 10,
+                                                    paddingHorizontal: 8,
+                                                    borderRadius: 12,
+                                                    alignItems: 'center',
+                                                    backgroundColor: isSelected ? opt.accent : activeColors.surface,
+                                                    borderWidth: 1,
+                                                    borderColor: isSelected ? opt.accent : activeColors.border,
+                                                }}
+                                            >
+                                                <Text style={{
+                                                    fontSize: 12,
+                                                    fontWeight: '800',
+                                                    color: isSelected
+                                                        ? (opt.key === 'CHRISTMAS_GOLD' ? '#0B1120' : '#FFFFFF')
+                                                        : activeColors.textDark,
+                                                }}>
+                                                    {opt.label}
+                                                </Text>
+                                            </TouchableOpacity>
+                                        );
+                                    })}
+                                </View>
+                            </View>
+
+                            <View style={{ padding: scale(12), borderBottomWidth: 1, borderBottomColor: activeColors.border }}>
                                 <Text style={{ marginBottom: 10, color: activeColors.textDark, fontWeight: '700' }}>Personalizar Color</Text>
                                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 15, justifyContent: 'center' }}>
-                                    {Object.values(THEMES).map(t => (
+                                    {Object.values(THEMES).filter(t => !t.isChristmas).map(t => (
                                         <TouchableOpacity
                                             key={t.key}
                                             onPress={() => changeTheme(t.key)}

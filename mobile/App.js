@@ -18,17 +18,20 @@ import SettingsMenu from './src/components/SettingsMenu';
 import PrivacyModal from './src/components/PrivacyModal';
 import AppGuideModal from './src/components/AppGuideModal';
 import ChristmasSplash from './src/components/ChristmasSplash';
+import ChristmasSnow from './src/components/ChristmasSnow';
+import ChristmasModeModal from './src/components/ChristmasModeModal';
 import UpdateModal from './src/components/UpdateModal';
-import { THEMES, LIGHT_PALETTE, DARK_PALETTE } from './src/styles/theme';
+import { THEMES, LIGHT_PALETTE, DARK_PALETTE, CHRISTMAS_PALETTES } from './src/styles/theme';
 import { useRates } from './src/hooks/useRates';
 import { useAlertSettings } from './src/hooks/useAlertSettings';
-import { trackAppOpen } from './src/utils/telemetry';
+import { subscribeAppOpenTracking } from './src/utils/telemetry';
 
 const PRIVACY_KEY = 'privacy_accepted_v1';
 const COOKIE_KEY = 'cookies_accepted_v1';
 const THEME_KEY = 'app_theme_v1';
 const DARK_MODE_KEY = 'app_dark_mode_v1';
 const GUIDE_HIDE_UNTIL_KEY = 'guide_hide_until_v1';
+const CHRISTMAS_PROMPT_KEY = 'christmas_mode_prompt_2026_v1';
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 export default function App() {
@@ -64,6 +67,7 @@ export default function App() {
   const [showCookies, setShowCookies] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
+  const [showChristmasPrompt, setShowChristmasPrompt] = useState(false);
   const [isAppReady, setIsAppReady] = useState(false);
 
   const [showUpdateModal, setShowUpdateModal] = useState(false);
@@ -106,16 +110,21 @@ export default function App() {
 
   useEffect(() => {
     (async () => {
-      const [pPrivacy, pCookies, savedTheme, savedDarkMode, guideHideUntil] = await Promise.all([
+      const [pPrivacy, pCookies, savedTheme, savedDarkMode, guideHideUntil, christmasPromptSeen] = await Promise.all([
         AsyncStorage.getItem(PRIVACY_KEY),
         AsyncStorage.getItem(COOKIE_KEY),
         AsyncStorage.getItem(THEME_KEY),
         AsyncStorage.getItem(DARK_MODE_KEY),
         AsyncStorage.getItem(GUIDE_HIDE_UNTIL_KEY),
+        AsyncStorage.getItem(CHRISTMAS_PROMPT_KEY),
       ]);
 
       if (!pPrivacy) setShowPrivacy(true);
       else if (!pCookies) setShowCookies(true);
+
+      if (!christmasPromptSeen) {
+        setShowChristmasPrompt(true);
+      }
 
       const hideUntilTs = guideHideUntil ? parseInt(guideHideUntil, 10) : 0;
       if (!hideUntilTs || Date.now() > hideUntilTs) {
@@ -126,8 +135,9 @@ export default function App() {
       if (savedDarkMode !== null) setDarkMode(savedDarkMode === 'true');
 
       checkAndFetchOTA(false);
-      trackAppOpen();
     })();
+
+    const unsubscribeTelemetry = subscribeAppOpenTracking();
 
     try {
       const oneSignalAppId = Constants.expoConfig?.extra?.onesignalAppId || 'd2b69155-b19c-4d4f-a417-b7f2dfd63fe8';
@@ -138,6 +148,10 @@ export default function App() {
     } catch (e) {
       console.log('OneSignal init skipped:', e?.message);
     }
+
+    return () => {
+      unsubscribeTelemetry?.();
+    };
   }, [checkAndFetchOTA]);
 
   useEffect(() => {
@@ -224,9 +238,22 @@ export default function App() {
     setActiveTab('converter');
   };
 
+  const handleSelectChristmasMode = async (modeKey) => {
+    changeTheme(modeKey);
+    setShowChristmasPrompt(false);
+    await AsyncStorage.setItem(CHRISTMAS_PROMPT_KEY, 'true');
+  };
+
+  const handleKeepNormalMode = async () => {
+    setShowChristmasPrompt(false);
+    await AsyncStorage.setItem(CHRISTMAS_PROMPT_KEY, 'true');
+  };
+
   const currentTheme = THEMES[activeThemeKey] || THEMES.DEFAULT;
+  const christmasOverride = CHRISTMAS_PALETTES[activeThemeKey]?.[darkMode ? 'dark' : 'light'] || null;
   const activeColors = {
     ...(darkMode ? DARK_PALETTE : LIGHT_PALETTE),
+    ...(christmasOverride || {}),
     ...currentTheme
   };
 
@@ -379,11 +406,22 @@ export default function App() {
         />
 
         <AppGuideModal
-          visible={showGuide && !showPrivacy}
+          visible={showGuide && !showPrivacy && !showChristmasPrompt}
           onClose={handleCloseGuide}
           activeColors={activeColors}
           theme={currentTheme}
         />
+
+        <ChristmasModeModal
+          visible={showChristmasPrompt && !showPrivacy}
+          onSelectMode={handleSelectChristmasMode}
+          onKeepAsIs={handleKeepNormalMode}
+          activeColors={activeColors}
+        />
+
+        {currentTheme.isChristmas && (
+          <ChristmasSnow variant={currentTheme.snowVariant} />
+        )}
 
         <PrivacyModal
           visible={showPrivacy}
