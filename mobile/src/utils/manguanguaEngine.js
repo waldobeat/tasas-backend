@@ -6,8 +6,8 @@ const MANGUANGUA_API_URL = 'https://tasas-backend.onrender.com/api/manguangua';
 const FINANCE_API_URL = 'https://tasas-backend.onrender.com/api/finance-v2';
 const FINANCE_SESSION_KEY = 'latasa_finance_session_v1';
 
-const FINANCE_QUERY_REGEX = /\b(finanza|finanzas|cashea|krece|ubii|deuda|deudas|debo|cuota|cuotas|vencimiento|vence|vencen|prestamo|prestamos|tarjeta|tarjetas|mis pagos|mi saldo|cuanto debo|que debo|pendiente|pendientes|gasto|gastos|saca las cuentas|sacar las cuentas|agregaste|anotaste|guardaste|ya pague|pague la cuota|ponle fecha)\b/i;
-const DEBT_ADD_INTENT_REGEX = /\b(debo|agrega|agregame|anota|anotame|registra|registrame|apunta|apuntame|nueva deuda|tengo una deuda|me prestaron|compre en cashea|compre en krece|saque en)\b/i;
+const FINANCE_QUERY_REGEX = /\b(finanza|finanzas|cashea|krece|ubii|deuda|deudas|debo|cuota|cuotas|vencimiento|vence|vencen|prestamo|prestamos|tarjeta|tarjetas|mis pagos|mi saldo|cuanto debo|que debo|pendiente|pendientes|gasto|gastos|saca las cuentas|sacar las cuentas|agregaste|anotaste|guardaste|ya pague|pague la cuota|ponle fecha|elimina|eliminar|borra|borrar|quita|quitar)\b/i;
+const DEBT_ADD_INTENT_REGEX = /\b(debo|agrega|agregame|anota|anotame|registra|registrame|apunta|apuntame|nueva deuda|tengo una deuda|tengo deuda|me prestaron|me fiaron|compre en cashea|compre en krece|saque en|saque|prestamo)\b/i;
 const CURRENCY_STOP_WORDS = new Set([
     'bs', 'bolivar', 'bolivares', 'ves', 'usd', 'usdt', 'dolar', 'dolares',
     'euro', 'euros', 'eur', 'bcv', 'binance', 'paralelo', 'p2p', 'efectivo',
@@ -28,6 +28,25 @@ const SPANISH_MONTHS = {
     noviembre: 11, nov: 11,
     diciembre: 12, dic: 12,
 };
+
+const SPANISH_WEEKDAYS = {
+    domingo: 0,
+    lunes: 1,
+    martes: 2,
+    miercoles: 3,
+    jueves: 4,
+    viernes: 5,
+    sabado: 6,
+};
+
+function nextWeekdayIso(targetDow) {
+    const d = new Date();
+    d.setHours(12, 0, 0, 0);
+    let diff = (targetDow - d.getDay() + 7) % 7;
+    if (diff === 0) diff = 7;
+    d.setDate(d.getDate() + diff);
+    return toIsoDate(d);
+}
 
 function pad2(n) {
     return String(n).padStart(2, '0');
@@ -99,6 +118,7 @@ function parseScheduleFromText(rawText, providerName = '') {
         const inDaysMatch = q.match(/\ben\s+(\d{1,2})\s*dias?\b/);
         const inWeeksMatch = q.match(/\ben\s+(\d{1,2})\s*semanas?\b/);
         const inMonthsMatch = q.match(/\ben\s+(\d{1,2})\s*mes(?:es)?\b/);
+        const weekdayMatch = q.match(/\b(?:el\s+|para\s+el\s+|proximo\s+)?(lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b/);
         const dayOnlyMatch = q.match(/\b(?:para\s+el|el|dia)\s+(\d{1,2})\b/);
 
         if (isoMatch) {
@@ -137,6 +157,8 @@ function parseScheduleFromText(rawText, providerName = '') {
             firstDueDate = addDaysFromToday(parseInt(inWeeksMatch[1], 10) * 7);
         } else if (inMonthsMatch) {
             firstDueDate = addDaysFromToday(parseInt(inMonthsMatch[1], 10) * 30);
+        } else if (weekdayMatch) {
+            firstDueDate = nextWeekdayIso(SPANISH_WEEKDAYS[weekdayMatch[1]]);
         } else if (dayOnlyMatch) {
             const day = parseInt(dayOnlyMatch[1], 10);
             if (day >= 1 && day <= 31) {
@@ -165,7 +187,7 @@ function extractDebtItemsFromText(rawText) {
         .replace(/\b(?:sin\s+fecha|no\s+tiene\s+fecha|sin\s+aviso|sin\s+recordatorio|cada\s+\d+\s*dias?|quincenal|mensual|semanal)\b/g, ' ');
 
     const items = [];
-    const pairRegex = /(?:\$|usd)?\s*(\d+(?:[.,]\d+)?)\s*(?:\$|usd|dolares|dolar|usdt)?\s+(?:en|a|con|de)\s+([a-z][a-z0-9\s]{0,26}?)(?=(?:\s+(?:y|e)\s+(?:debo\s+)?(?:\$|usd)?\d|\s*[,;]|\s+(?:debo\s+)?(?:\$|usd)?\d+\s*(?:\$|usd|dolares|dolar|usdt)?\s+(?:en|a|con|de)\b|\s*$))/gi;
+    const pairRegex = /(?:\$|usd)?\s*(\d+(?:[.,]\d+)?)\s*(?:\$|usd|dolares|dolar|usdt)?\s+(?:(?:en|a|con|de)\s+)?([a-z][a-z0-9\s]{0,26}?)(?=(?:\s+(?:y|e)\s+(?:debo\s+)?(?:\$|usd)?\d|\s*[,;]|\s+(?:debo\s+)?(?:\$|usd)?\d+\s*(?:\$|usd|dolares|dolar|usdt)?\s+(?:en|a|con|de)\b|\s*$))/gi;
 
     let match;
     while ((match = pairRegex.exec(cleaned)) !== null) {
@@ -252,6 +274,14 @@ async function apiUpdateDebtSchedule(token, debtId, payload) {
         timeout: 8000,
     });
     return res.data?.debt || null;
+}
+
+async function apiDeleteDebt(token, debtId) {
+    const res = await axios.delete(`${FINANCE_API_URL}/debts/${debtId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 8000,
+    });
+    return Boolean(res.data?.ok);
 }
 
 function summarizeDebtsTotals(debts = [], bcvUsd = 0, binanceUsd = 0) {
@@ -827,12 +857,21 @@ export async function askManguanguaSmart(rawQuestion, context = {}, recentMessag
                 };
             } catch (err) {
                 return {
-                    text: `No pude guardar la deuda en este momento (${err?.response?.data?.error || 'sin conexión'}). Intenta de nuevo o agrégala en Finanzas:`,
+                    text: `No pude guardar la deuda en este momento (${err?.response?.data?.error || 'sin conexión'}). Intenta de nuevo en unos segundos.`,
                     action: { label: 'Abrir Finanzas', tab: 'finance' },
                     nextMemory: { pendingDebt: null },
                     engine: 'local-finance-error',
                 };
             }
+        }
+
+        // Si el usuario respondio algo que no es una nueva deuda ni fecha/cuota clara, guiarlo suavemente
+        if (extractDebtItemsFromText(rawQuestion).length === 0) {
+            return {
+                text: `Para terminar de guardar ${activePending.provider} ($${formatNumber(activePending.amountUsd)} USD), dime:\n• Cuotas y fecha (ej: "3 cuotas el 28/12", "1 pago el viernes" o "sin fecha")\n• O escribe "cancelar" si prefieres dejarlo para después.`,
+                nextMemory: { pendingDebt: activePending },
+                engine: 'local-finance-reprompt',
+            };
         }
     }
 
@@ -1001,6 +1040,32 @@ export async function askManguanguaSmart(rawQuestion, context = {}, recentMessag
                     };
                 } catch {}
             }
+        }
+    }
+
+    // D2) Eliminar deuda desde el chat (ej: "elimina cashea", "borra la deuda de shein")
+    if (/\b(elimina|eliminar|borra|borrar|quita|quitar)\b/.test(qClean)) {
+        const snapshot = await fetchFinanceSnapshot();
+        if (!snapshot.loggedIn || !snapshot.token) {
+            return {
+                text: 'Primero inicia sesión en Finanzas para eliminar deudas:',
+                action: { label: 'Iniciar sesión en Finanzas', tab: 'finance' },
+                engine: 'local-finance-gate',
+            };
+        }
+        const allDebts = snapshot.debts || [];
+        const target = allDebts.find((d) => qClean.includes(stripAccents(d.provider || '')));
+        if (target) {
+            try {
+                await apiDeleteDebt(snapshot.token, target.id);
+                const refreshed = await fetchFinanceSnapshot();
+                const totals = summarizeDebtsTotals(refreshed.debts || [], bcvUsd, binanceUsd);
+                return {
+                    text: `🗑️ Eliminé tu deuda de ${target.provider} ($${formatNumber(target.totalAmount)} USD).\n\n${totals.totalLines.join('\n')}`,
+                    action: { label: 'Ver mis Finanzas', tab: 'finance' },
+                    engine: 'local-finance-deleted',
+                };
+            } catch {}
         }
     }
 

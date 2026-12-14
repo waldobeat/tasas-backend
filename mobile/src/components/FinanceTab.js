@@ -2,12 +2,11 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
     View,
     Text,
+    Image,
     TextInput,
     TouchableOpacity,
     StyleSheet,
     ActivityIndicator,
-    Modal,
-    ScrollView,
     Alert,
     Keyboard,
 } from 'react-native';
@@ -18,27 +17,19 @@ import axios from 'axios';
 import BrandLogo from './BrandLogo';
 import { formatNumber } from '../utils/helpers';
 
+const MANGUANGUA_AVATAR = require('../../assets/manguangua-avatar.png');
 const FINANCE_API = 'https://tasas-backend.onrender.com/api/finance-v2';
 const SESSION_KEY = 'latasa_finance_session_v1';
 
-const PROVIDERS = [
-    { key: 'Cashea', color: '#FACC15', icon: 'bag-handle-outline', defaultCuotas: 3, defaultInterval: 14 },
-    { key: 'Krece', color: '#34D399', icon: 'trending-up-outline', defaultCuotas: 4, defaultInterval: 14 },
-    { key: 'Ubii', color: '#38BDF8', icon: 'card-outline', defaultCuotas: 1, defaultInterval: 30 },
-    { key: 'Tarjeta', color: '#A78BFA', icon: 'card', defaultCuotas: 1, defaultInterval: 30 },
-    { key: 'Préstamo', color: '#FB7185', icon: 'cash-outline', defaultCuotas: 4, defaultInterval: 15 },
-    { key: 'Otro', color: '#FB923C', icon: 'receipt-outline', defaultCuotas: 1, defaultInterval: 30 },
-];
-
-const PROVIDER_COLORS = PROVIDERS.reduce((acc, p) => {
-    acc[p.key] = p.color;
-    return acc;
-}, {});
-
-function addDaysIso(days) {
-    const d = new Date(Date.now() + days * 86400000);
-    return d.toISOString().split('T')[0];
-}
+const PROVIDER_COLORS = {
+    Cashea: '#FACC15',
+    Krece: '#34D399',
+    Ubii: '#38BDF8',
+    Tarjeta: '#A78BFA',
+    'Préstamo': '#FB7185',
+    Shein: '#F472B6',
+    Otro: '#FB923C',
+};
 
 function daysUntil(isoDate) {
     if (!isoDate) return null;
@@ -49,7 +40,7 @@ function daysUntil(isoDate) {
     return Math.round((t2 - t1) / 86400000);
 }
 
-const FinanceTab = ({ rates, activeColors, theme }) => {
+const FinanceTab = ({ rates, activeColors, theme, onOpenManguangua, refreshKey = 0 }) => {
     const [session, setSession] = useState(null); // { token, user }
     const [hydrating, setHydrating] = useState(true);
 
@@ -66,17 +57,7 @@ const FinanceTab = ({ rates, activeColors, theme }) => {
     // Debts state
     const [debts, setDebts] = useState([]);
     const [loadingDebts, setLoadingDebts] = useState(false);
-    const [showAddModal, setShowAddModal] = useState(false);
-    const [savingDebt, setSavingDebt] = useState(false);
     const [busyDebtId, setBusyDebtId] = useState(null);
-
-    // Add debt form
-    const [provider, setProvider] = useState('Cashea');
-    const [description, setDescription] = useState('');
-    const [totalAmount, setTotalAmount] = useState('');
-    const [installmentsCount, setInstallmentsCount] = useState('3');
-    const [intervalDays, setIntervalDays] = useState(14);
-    const [firstDueDate, setFirstDueDate] = useState(addDaysIso(14));
 
     const surface = activeColors?.surface || '#131722';
     const surfaceAlt = activeColors?.surfaceAlt || '#1B2030';
@@ -128,6 +109,13 @@ const FinanceTab = ({ rates, activeColors, theme }) => {
             }
         })();
     }, [loadDebts]);
+
+    // Refrescar automaticamente cuando Manguangua agrega/actualiza deudas
+    useEffect(() => {
+        if (refreshKey > 0 && session?.token) {
+            loadDebts(session.token);
+        }
+    }, [refreshKey, session?.token, loadDebts]);
 
     const handleAuthSubmit = async () => {
         setAuthError('');
@@ -184,49 +172,6 @@ const FinanceTab = ({ rates, activeColors, theme }) => {
                 },
             },
         ]);
-    };
-
-    const handleSelectProvider = (p) => {
-        setProvider(p.key);
-        setInstallmentsCount(String(p.defaultCuotas));
-        setIntervalDays(p.defaultInterval);
-        setFirstDueDate(addDaysIso(p.defaultInterval));
-    };
-
-    const handleAddDebt = async () => {
-        const amt = parseFloat(totalAmount.replace(',', '.'));
-        if (!Number.isFinite(amt) || amt <= 0) {
-            Alert.alert('Monto inválido', 'Ingresa el monto pendiente en USD mayor a 0.');
-            return;
-        }
-        setSavingDebt(true);
-        try {
-            const res = await axios.post(
-                `${FINANCE_API}/debts`,
-                {
-                    provider,
-                    description: description.trim() || provider,
-                    totalAmount: amt,
-                    installmentsCount: parseInt(installmentsCount, 10) || 1,
-                    intervalDays,
-                    firstDueDate,
-                },
-                {
-                    headers: { Authorization: `Bearer ${session.token}` },
-                    timeout: 10000,
-                }
-            );
-            if (res.data?.ok && res.data?.debt) {
-                setDebts((prev) => [res.data.debt, ...prev]);
-                setShowAddModal(false);
-                setDescription('');
-                setTotalAmount('');
-            }
-        } catch (err) {
-            Alert.alert('Error', err?.response?.data?.error || 'No se pudo guardar la deuda.');
-        } finally {
-            setSavingDebt(false);
-        }
     };
 
     const handlePayNextInstallment = async (debt) => {
@@ -434,16 +379,21 @@ const FinanceTab = ({ rates, activeColors, theme }) => {
         <View style={styles.container}>
             {/* Header usuario */}
             <View style={[styles.userBar, { backgroundColor: surface, borderColor: border }]}>
-                <View style={{ flex: 1 }}>
-                    <Text style={[styles.userGreeting, { color: textMain }]}>Hola, {session.user?.name}</Text>
-                    <Text style={[styles.userIdText, { color: textSub }]}>{session.user?.identifier}</Text>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={[styles.userGreeting, { color: textMain }]} numberOfLines={1}>
+                        Hola, {session.user?.name}
+                    </Text>
+                    <Text style={[styles.userIdText, { color: textSub }]} numberOfLines={1}>
+                        {session.user?.identifier}
+                    </Text>
                 </View>
                 <TouchableOpacity
-                    onPress={() => setShowAddModal(true)}
-                    style={[styles.addBtn, { backgroundColor: accent }]}
+                    activeOpacity={0.85}
+                    onPress={() => onOpenManguangua?.()}
+                    style={[styles.aiAddBtn, { backgroundColor: accent }]}
                 >
-                    <Ionicons name="add" size={18} color="#090B10" />
-                    <Text style={styles.addBtnText}>Deuda</Text>
+                    <Image source={MANGUANGUA_AVATAR} style={styles.aiAddAvatar} />
+                    <Text style={styles.addBtnText}>Manguangua</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                     onPress={handleLogout}
@@ -458,19 +408,29 @@ const FinanceTab = ({ rates, activeColors, theme }) => {
                 <Text style={[styles.summaryLabel, { color: textSub }]}>TOTAL DEUDAS PENDIENTES</Text>
                 <Text style={[styles.summaryUsd, { color: textMain }]} numberOfLines={1} adjustsFontSizeToFit>
                     ${formatNumber(summary.pendingUsd)}
-                    <Text style={{ fontSize: 16, color: textSub, fontWeight: '700' }}> USD</Text>
+                    <Text style={{ fontSize: 15, color: textSub, fontWeight: '700' }}> USD</Text>
                 </Text>
 
                 <View style={styles.equivRow}>
                     <View style={[styles.equivPill, { backgroundColor: surfaceAlt }]}>
                         <Text style={[styles.equivLabel, { color: textSub }]}>Hoy a BCV</Text>
-                        <Text style={[styles.equivVal, { color: '#38BDF8' }]}>
+                        <Text
+                            style={[styles.equivVal, { color: '#38BDF8' }]}
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                            minimumFontScale={0.78}
+                        >
                             {bcvUsd > 0 ? `${formatNumber(summary.pendingUsd * bcvUsd)} Bs` : '--'}
                         </Text>
                     </View>
                     <View style={[styles.equivPill, { backgroundColor: surfaceAlt }]}>
                         <Text style={[styles.equivLabel, { color: textSub }]}>Hoy a Binance</Text>
-                        <Text style={[styles.equivVal, { color: '#FACC15' }]}>
+                        <Text
+                            style={[styles.equivVal, { color: '#FACC15' }]}
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                            minimumFontScale={0.78}
+                        >
                             {binanceUsd > 0 ? `${formatNumber(summary.pendingUsd * binanceUsd)} Bs` : '--'}
                         </Text>
                     </View>
@@ -503,16 +463,18 @@ const FinanceTab = ({ rates, activeColors, theme }) => {
                 <ActivityIndicator size="small" color={accent} style={{ marginTop: 24 }} />
             ) : debts.length === 0 ? (
                 <View style={[styles.emptyCard, { backgroundColor: surface, borderColor: border }]}>
-                    <Ionicons name="wallet-outline" size={34} color={textSub} />
-                    <Text style={[styles.emptyTitle, { color: textMain }]}>Sin deudas registradas</Text>
+                    <Image source={MANGUANGUA_AVATAR} style={[styles.emptyAvatar, { borderColor: accent }]} />
+                    <Text style={[styles.emptyTitle, { color: textMain }]}>Agrega tus deudas con Manguangua</Text>
                     <Text style={[styles.emptySub, { color: textSub }]}>
-                        Agrega tus cuotas de Cashea, Krece, Ubii o tarjetas para ver cuánto debes en USD y Bolívares al día.
+                        Escríbele natural, por ejemplo: "Debo 26$ en Cashea" o "Debo 25 en Shein y 34 en Krece". Él calcula tus cuotas, saca las cuentas y te avisa cuando toque pagar.
                     </Text>
                     <TouchableOpacity
-                        onPress={() => setShowAddModal(true)}
-                        style={[styles.primaryBtn, { backgroundColor: accent, marginTop: 12 }]}
+                        activeOpacity={0.85}
+                        onPress={() => onOpenManguangua?.()}
+                        style={[styles.primaryBtn, { backgroundColor: accent, marginTop: 10, flexDirection: 'row', gap: 8 }]}
                     >
-                        <Text style={styles.primaryBtnText}>+ Agregar mi primera deuda</Text>
+                        <Ionicons name="chatbubble-ellipses" size={17} color="#090B10" />
+                        <Text style={styles.primaryBtnText}>Hablar con Manguangua</Text>
                     </TouchableOpacity>
                 </View>
             ) : (
@@ -563,7 +525,7 @@ const FinanceTab = ({ rates, activeColors, theme }) => {
 
                             {nextCuota && (
                                 <View style={styles.debtFooter}>
-                                    <Text style={[styles.cuotaInfo, { color: textSub }]}>
+                                    <Text style={[styles.cuotaInfo, { color: textSub }]} numberOfLines={2}>
                                         Cuota #{nextCuota.number}: <Text style={{ color: textMain, fontWeight: '700' }}>${formatNumber(nextCuota.amount)}</Text> · {nextCuota.dueDate || 'Sin fecha (sin aviso)'}
                                     </Text>
                                     <TouchableOpacity
@@ -582,209 +544,63 @@ const FinanceTab = ({ rates, activeColors, theme }) => {
                     );
                 })
             )}
-
-            {/* Modal Agregar Deuda */}
-            <Modal visible={showAddModal} transparent animationType="slide" onRequestClose={() => setShowAddModal(false)}>
-                <View style={styles.modalBackdrop}>
-                    <View style={[styles.modalSheet, { backgroundColor: surface, borderColor: border }]}>
-                        <View style={styles.modalHead}>
-                            <Text style={[styles.modalTitle, { color: textMain }]}>Nueva deuda pendiente</Text>
-                            <TouchableOpacity onPress={() => setShowAddModal(false)}>
-                                <Ionicons name="close" size={22} color={textSub} />
-                            </TouchableOpacity>
-                        </View>
-
-                        <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-                            <Text style={[styles.formLabel, { color: textSub }]}>Proveedor</Text>
-                            <View style={styles.providerGrid}>
-                                {PROVIDERS.map((p) => {
-                                    const active = provider === p.key;
-                                    return (
-                                        <TouchableOpacity
-                                            key={p.key}
-                                            onPress={() => handleSelectProvider(p)}
-                                            style={[
-                                                styles.providerOption,
-                                                {
-                                                    backgroundColor: active ? p.color + '22' : surfaceAlt,
-                                                    borderColor: active ? p.color : border,
-                                                },
-                                            ]}
-                                        >
-                                            <Text style={[styles.providerOptionText, { color: active ? p.color : textMain }]}>
-                                                {p.key}
-                                            </Text>
-                                        </TouchableOpacity>
-                                    );
-                                })}
-                            </View>
-
-                            <Text style={[styles.formLabel, { color: textSub }]}>Descripción (opcional)</Text>
-                            <View style={[styles.fieldWrap, { backgroundColor: surfaceAlt, borderColor: border }]}>
-                                <TextInput
-                                    value={description}
-                                    onChangeText={setDescription}
-                                    placeholder="Ej: Compra en tienda, Mercado, Teléfono..."
-                                    placeholderTextColor={textSub + '85'}
-                                    style={[styles.fieldInput, { color: textMain }]}
-                                />
-                            </View>
-
-                            <Text style={[styles.formLabel, { color: textSub }]}>Monto total pendiente (USD)</Text>
-                            <View style={[styles.fieldWrap, { backgroundColor: surfaceAlt, borderColor: border }]}>
-                                <Text style={{ color: accent, fontWeight: '900', fontSize: 16 }}>$</Text>
-                                <TextInput
-                                    value={totalAmount}
-                                    onChangeText={(t) => setTotalAmount(t.replace(/[^0-9.,]/g, ''))}
-                                    placeholder="0.00"
-                                    placeholderTextColor={textSub + '85'}
-                                    keyboardType="decimal-pad"
-                                    style={[styles.fieldInput, { color: textMain, fontSize: 18, fontWeight: '800' }]}
-                                />
-                            </View>
-
-                            <Text style={[styles.formLabel, { color: textSub }]}>Cantidad de cuotas pendientes</Text>
-                            <View style={styles.cuotasRow}>
-                                {['1', '2', '3', '4', '6', '12'].map((n) => (
-                                    <TouchableOpacity
-                                        key={n}
-                                        onPress={() => setInstallmentsCount(n)}
-                                        style={[
-                                            styles.cuotaPill,
-                                            {
-                                                backgroundColor: installmentsCount === n ? accent : surfaceAlt,
-                                                borderColor: installmentsCount === n ? accent : border,
-                                            },
-                                        ]}
-                                    >
-                                        <Text style={{ color: installmentsCount === n ? '#090B10' : textMain, fontWeight: '800', fontSize: 13 }}>
-                                            {n}
-                                        </Text>
-                                    </TouchableOpacity>
-                                ))}
-                            </View>
-
-                            <Text style={[styles.formLabel, { color: textSub }]}>Frecuencia de cuotas</Text>
-                            <View style={styles.cuotasRow}>
-                                {[
-                                    { label: 'Cada 14 días', days: 14 },
-                                    { label: 'Quincenal', days: 15 },
-                                    { label: 'Mensual', days: 30 },
-                                ].map((f) => (
-                                    <TouchableOpacity
-                                        key={f.days}
-                                        onPress={() => {
-                                            setIntervalDays(f.days);
-                                            setFirstDueDate(addDaysIso(f.days));
-                                        }}
-                                        style={[
-                                            styles.freqPill,
-                                            {
-                                                backgroundColor: intervalDays === f.days ? accent + '22' : surfaceAlt,
-                                                borderColor: intervalDays === f.days ? accent : border,
-                                            },
-                                        ]}
-                                    >
-                                        <Text style={{ color: intervalDays === f.days ? accent : textMain, fontWeight: '700', fontSize: 12 }}>
-                                            {f.label}
-                                        </Text>
-                                    </TouchableOpacity>
-                                ))}
-                            </View>
-
-                            <Text style={[styles.formLabel, { color: textSub }]}>Fecha de próxima cuota (AAAA-MM-DD)</Text>
-                            <View style={[styles.fieldWrap, { backgroundColor: surfaceAlt, borderColor: border }]}>
-                                <Ionicons name="calendar-outline" size={16} color={textSub} />
-                                <TextInput
-                                    value={firstDueDate}
-                                    onChangeText={setFirstDueDate}
-                                    placeholder="2026-12-28"
-                                    placeholderTextColor={textSub + '85'}
-                                    style={[styles.fieldInput, { color: textMain }]}
-                                />
-                            </View>
-
-                            <TouchableOpacity
-                                onPress={handleAddDebt}
-                                disabled={savingDebt}
-                                style={[styles.primaryBtn, { backgroundColor: accent, marginTop: 14, opacity: savingDebt ? 0.7 : 1 }]}
-                            >
-                                {savingDebt ? (
-                                    <ActivityIndicator size="small" color="#090B10" />
-                                ) : (
-                                    <Text style={styles.primaryBtnText}>Guardar deuda</Text>
-                                )}
-                            </TouchableOpacity>
-                        </ScrollView>
-                    </View>
-                </View>
-            </Modal>
         </View>
     );
 };
 
 const styles = StyleSheet.create({
-    container: { gap: 14 },
-    authCard: { borderRadius: 26, borderWidth: 1, padding: 20, alignItems: 'center', gap: 11 },
-    authTitle: { fontSize: 21, fontWeight: '900', textAlign: 'center' },
-    authSub: { fontSize: 12.8, textAlign: 'center', lineHeight: 18, marginBottom: 4 },
+    container: { gap: 12, paddingBottom: 16 },
+    authCard: { borderRadius: 24, borderWidth: 1, padding: 18, alignItems: 'center', gap: 10 },
+    authTitle: { fontSize: 20, fontWeight: '900', textAlign: 'center' },
+    authSub: { fontSize: 12.5, textAlign: 'center', lineHeight: 17.5, marginBottom: 2 },
     segRow: { width: '100%', flexDirection: 'row', borderRadius: 14, borderWidth: 1, padding: 4, gap: 4 },
-    segBtn: { flex: 1, paddingVertical: 9, borderRadius: 11, alignItems: 'center' },
-    segText: { fontSize: 13, fontWeight: '800' },
+    segBtn: { flex: 1, paddingVertical: 8, borderRadius: 10, alignItems: 'center' },
+    segText: { fontSize: 12.5, fontWeight: '800' },
     modeRow: { width: '100%', flexDirection: 'row', gap: 8 },
-    modeChip: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 9, borderRadius: 12, borderWidth: 1 },
+    modeChip: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 8, borderRadius: 12, borderWidth: 1 },
     modeChipText: { fontSize: 12.5, fontWeight: '700' },
-    fieldWrap: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 11 },
-    fieldInput: { flex: 1, fontSize: 14.5, padding: 0 },
+    fieldWrap: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 14, borderWidth: 1, paddingHorizontal: 13, paddingVertical: 10 },
+    fieldInput: { flex: 1, fontSize: 14, padding: 0 },
     errorText: { color: '#EF4444', fontSize: 12, fontWeight: '700', textAlign: 'center' },
-    primaryBtn: { width: '100%', paddingVertical: 14, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-    primaryBtnText: { color: '#090B10', fontSize: 14.5, fontWeight: '900' },
-    userBar: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 14, borderRadius: 20, borderWidth: 1 },
-    userGreeting: { fontSize: 16, fontWeight: '800' },
-    userIdText: { fontSize: 11.5, marginTop: 1 },
-    addBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 13, paddingVertical: 9, borderRadius: 13 },
-    addBtnText: { color: '#090B10', fontSize: 13, fontWeight: '900' },
-    logoutBtn: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-    summaryCard: { borderRadius: 24, borderWidth: 1.2, padding: 18, gap: 10 },
-    summaryLabel: { fontSize: 11, fontWeight: '800', letterSpacing: 0.7 },
-    summaryUsd: { fontSize: 34, fontWeight: '900', letterSpacing: -1 },
+    primaryBtn: { width: '100%', paddingVertical: 13, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+    primaryBtnText: { color: '#090B10', fontSize: 14, fontWeight: '900' },
+    userBar: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 18, borderWidth: 1 },
+    userGreeting: { fontSize: 15, fontWeight: '800' },
+    userIdText: { fontSize: 11, marginTop: 1 },
+    aiAddBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 6, paddingRight: 11, paddingVertical: 6, borderRadius: 999 },
+    aiAddAvatar: { width: 24, height: 24, borderRadius: 12 },
+    addBtnText: { color: '#090B10', fontSize: 12, fontWeight: '900' },
+    logoutBtn: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+    summaryCard: { borderRadius: 22, borderWidth: 1.2, padding: 16, gap: 9 },
+    summaryLabel: { fontSize: 10.5, fontWeight: '800', letterSpacing: 0.7 },
+    summaryUsd: { fontSize: 31, fontWeight: '900', letterSpacing: -0.8 },
     equivRow: { flexDirection: 'row', gap: 8 },
-    equivPill: { flex: 1, borderRadius: 14, padding: 10, gap: 2 },
-    equivLabel: { fontSize: 10.5, fontWeight: '600' },
-    equivVal: { fontSize: 13.5, fontWeight: '800' },
-    nextDueBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 11, borderRadius: 13, marginTop: 2 },
-    nextDueText: { flex: 1, fontSize: 12, lineHeight: 17 },
+    equivPill: { flex: 1, borderRadius: 13, padding: 10, gap: 2, minWidth: 0 },
+    equivLabel: { fontSize: 10, fontWeight: '600' },
+    equivVal: { fontSize: 13, fontWeight: '800' },
+    nextDueBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 12, marginTop: 2 },
+    nextDueText: { flex: 1, fontSize: 11.8, lineHeight: 16.5 },
     sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 4 },
-    sectionTitle: { fontSize: 16, fontWeight: '800' },
-    emptyCard: { borderRadius: 22, borderWidth: 1, padding: 24, alignItems: 'center', gap: 8 },
-    emptyTitle: { fontSize: 16, fontWeight: '800' },
-    emptySub: { fontSize: 12.5, textAlign: 'center', lineHeight: 18 },
-    debtCard: { borderRadius: 20, borderWidth: 1, padding: 15, gap: 10 },
+    sectionTitle: { fontSize: 15.5, fontWeight: '800' },
+    emptyCard: { borderRadius: 22, borderWidth: 1, padding: 20, alignItems: 'center', gap: 8 },
+    emptyAvatar: { width: 58, height: 58, borderRadius: 29, borderWidth: 2, marginBottom: 2 },
+    emptyTitle: { fontSize: 15.5, fontWeight: '800', textAlign: 'center' },
+    emptySub: { fontSize: 12.2, textAlign: 'center', lineHeight: 17.5 },
+    debtCard: { borderRadius: 18, borderWidth: 1, padding: 14, gap: 9 },
     debtTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    providerBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1 },
+    providerBadge: { paddingHorizontal: 10, paddingVertical: 3.5, borderRadius: 999, borderWidth: 1 },
     providerBadgeText: { fontSize: 11, fontWeight: '900' },
     debtMainRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
-    debtDesc: { fontSize: 15.5, fontWeight: '800' },
-    debtMeta: { fontSize: 11.5, marginTop: 2 },
-    debtRemUsd: { fontSize: 18, fontWeight: '900' },
-    debtRemBs: { fontSize: 11, fontWeight: '600' },
-    progressTrack: { height: 7, borderRadius: 999, overflow: 'hidden' },
+    debtDesc: { fontSize: 15, fontWeight: '800' },
+    debtMeta: { fontSize: 11.2, marginTop: 2 },
+    debtRemUsd: { fontSize: 17.5, fontWeight: '900' },
+    debtRemBs: { fontSize: 10.8, fontWeight: '600' },
+    progressTrack: { height: 6.5, borderRadius: 999, overflow: 'hidden' },
     progressFill: { height: '100%', borderRadius: 999 },
-    debtFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingTop: 4 },
-    cuotaInfo: { fontSize: 11.5, flex: 1 },
-    payBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, paddingVertical: 7, borderRadius: 11, borderWidth: 1 },
-    payBtnText: { color: '#22C55E', fontSize: 12, fontWeight: '800' },
-    modalBackdrop: { flex: 1, backgroundColor: 'rgba(3,6,12,0.78)', justifyContent: 'flex-end' },
-    modalSheet: { borderTopLeftRadius: 28, borderTopRightRadius: 28, borderTopWidth: 1, padding: 20, maxHeight: '88%' },
-    modalHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
-    modalTitle: { fontSize: 18, fontWeight: '900' },
-    formLabel: { fontSize: 11.5, fontWeight: '700', marginTop: 12, marginBottom: 6 },
-    providerGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    providerOption: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, borderWidth: 1 },
-    providerOptionText: { fontSize: 12.5, fontWeight: '800' },
-    cuotasRow: { flexDirection: 'row', gap: 7 },
-    cuotaPill: { flex: 1, paddingVertical: 9, borderRadius: 11, borderWidth: 1, alignItems: 'center' },
-    freqPill: { flex: 1, paddingVertical: 9, borderRadius: 11, borderWidth: 1, alignItems: 'center' },
+    debtFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingTop: 2 },
+    cuotaInfo: { fontSize: 11.2, flex: 1 },
+    payBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, borderWidth: 1 },
+    payBtnText: { color: '#22C55E', fontSize: 11.5, fontWeight: '800' },
 });
 
 export default FinanceTab;

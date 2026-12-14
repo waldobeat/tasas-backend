@@ -55,10 +55,15 @@ const BottomNav = ({ activeTab, onSelectTab, activeColors, theme, alertsCount = 
                                     ]} />
                                 )}
                             </View>
-                            <Text style={[
-                                styles.label,
-                                { color: isActive ? textMain : muted, fontWeight: isActive ? '700' : '500' }
-                            ]}>
+                            <Text
+                                numberOfLines={1}
+                                adjustsFontSizeToFit
+                                minimumFontScale={0.8}
+                                style={[
+                                    styles.label,
+                                    { color: isActive ? textMain : muted, fontWeight: isActive ? '700' : '500' }
+                                ]}
+                            >
                                 {tab.label}
                             </Text>
                         </TouchableOpacity>
@@ -72,8 +77,8 @@ const BottomNav = ({ activeTab, onSelectTab, activeColors, theme, alertsCount = 
 const styles = StyleSheet.create({
     floatingContainer: {
         position: 'absolute',
-        left: 16,
-        right: 16,
+        left: 12,
+        right: 12,
         alignItems: 'center',
     },
     pillBar: {
@@ -82,8 +87,8 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: 6,
-        borderRadius: 28,
+        padding: 5,
+        borderRadius: 26,
         borderWidth: 1,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 10 },
@@ -95,12 +100,13 @@ const styles = StyleSheet.create({
         flex: 1,
         alignItems: 'center',
         justifyContent: 'center',
-        paddingVertical: 9,
-        borderRadius: 22,
+        paddingVertical: 8,
+        paddingHorizontal: 2,
+        borderRadius: 20,
     },
     label: {
-        fontSize: 10.5,
-        marginTop: 3,
+        fontSize: 10,
+        marginTop: 2,
     },
     dot: {
         position: 'absolute',

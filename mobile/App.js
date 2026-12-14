@@ -83,6 +83,7 @@ export default function App() {
   const [showNativeUpdate, setShowNativeUpdate] = useState(false);
   const [showManguangua, setShowManguangua] = useState(false);
   const [showManguanguaGreeting, setShowManguanguaGreeting] = useState(true);
+  const [financeRefreshKey, setFinanceRefreshKey] = useState(0);
   const [isAppReady, setIsAppReady] = useState(false);
 
   const [showUpdateModal, setShowUpdateModal] = useState(false);
@@ -500,6 +501,11 @@ export default function App() {
                     rates={rates}
                     activeColors={activeColors}
                     theme={currentTheme}
+                    refreshKey={financeRefreshKey}
+                    onOpenManguangua={() => {
+                      setShowManguanguaGreeting(false);
+                      setShowManguangua(true);
+                    }}
                   />
                 )}
 
@@ -535,7 +541,8 @@ export default function App() {
           hasTriggeredTarget={Boolean(triggeredTarget)}
         />
 
-        {/* Boton flotante con avatar caricatura de Manguangua IA */}
+        {/* Boton flotante con avatar caricatura de Manguangua IA (oculto en Finanzas donde ya tiene su boton integrado) */}
+        {activeTab !== 'finance' && (
         <View style={styles.manguanguaFabWrap} pointerEvents="box-none">
           {showManguanguaGreeting && (
             <View
@@ -590,12 +597,17 @@ export default function App() {
             <View style={[styles.manguanguaDot, { borderColor: activeColors.bg || '#090B10' }]} />
           </TouchableOpacity>
         </View>
+        )}
 
         <ManguanguaModal
           visible={showManguangua}
-          onClose={() => setShowManguangua(false)}
+          onClose={() => {
+            setShowManguangua(false);
+            setFinanceRefreshKey((k) => k + 1);
+          }}
           onAction={(act) => {
             setShowManguangua(false);
+            setFinanceRefreshKey((k) => k + 1);
             if (act?.tab) setActiveTab(act.tab);
             if (act?.openSettings) setShowSettings(true);
           }}
