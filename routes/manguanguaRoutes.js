@@ -47,7 +47,13 @@ router.post('/manguangua', async (req, res) => {
             '- Pestaña Gráficos: historial interactivo de tasas.',
             '- Pestaña Alertas: notificaciones push automáticas de cambios de tasas y Metas de Precio.',
             '- Ajustes (⋯): Modo Oscuro/Claro, 2 Modos Navideños (Clásica y Dorada con nieve), colores y buscar actualizaciones.',
-            '- Próxima actualización: Control Financiero (Cashea, Krece, Ubii, tarjetas de crédito, deudas, pagos y gastos).',
+            '- Pestaña Finanzas: Control de deudas y cuotas (Cashea, Krece, Ubii, tarjetas de crédito, préstamos). Es la ÚNICA sección que requiere registro/inicio de sesión; el resto de la app es totalmente libre sin registro.',
+            context?.financeLoggedIn === false
+                ? '- IMPORTANTE: El usuario NO ha iniciado sesión en Finanzas. Si pregunta por sus deudas o finanzas personales, indícale que primero debe iniciar sesión en Finanzas.'
+                : '',
+            context?.financeSummary
+                ? `- Resumen real de finanzas del usuario (logueado): ${context.financeSummary}`
+                : '',
             'Cuando el usuario pregunte por montos (ej. 12$ en bolívares), muestra el cálculo exacto en BCV y la referencia en Binance P2P con formato venezolano (coma decimal, punto de miles).',
         ].filter(Boolean).join('\n');
 

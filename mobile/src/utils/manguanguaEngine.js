@@ -1,7 +1,138 @@
 import axios from 'axios';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { formatNumber } from './helpers';
 
 const MANGUANGUA_API_URL = 'https://tasas-backend.onrender.com/api/manguangua';
+const FINANCE_API_URL = 'https://tasas-backend.onrender.com/api/finance-v2';
+const FINANCE_SESSION_KEY = 'latasa_finance_session_v1';
+
+const FINANCE_QUERY_REGEX = /\b(finanza|finanzas|cashea|krece|ubii|deuda|deudas|debo|cuota|cuotas|vencimiento|vence|vencen|prestamo|prestamos|tarjeta|tarjetas|mis pagos|mi saldo|cuanto debo|que debo|pendiente|pendientes|gasto|gastos)\b/i;
+
+export function isFinanceQuestion(rawQuestion) {
+    const q = stripAccents(rawQuestion).trim();
+    return FINANCE_QUERY_REGEX.test(q);
+}
+
+async function fetchFinanceSnapshot() {
+    try {
+        const raw = await AsyncStorage.getItem(FINANCE_SESSION_KEY);
+        if (!raw) return { loggedIn: false, user: null, debts: [] };
+        const session = JSON.parse(raw);
+        if (!session?.token || !session?.user) {
+            return { loggedIn: false, user: null, debts: [] };
+        }
+        try {
+            const res = await axios.get(`${FINANCE_API_URL}/debts`, {
+                headers: { Authorization: `Bearer ${session.token}` },
+                timeout: 5000,
+            });
+            return {
+                loggedIn: true,
+                user: session.user,
+                debts: Array.isArray(res.data?.debts) ? res.data.debts : [],
+            };
+        } catch (err) {
+            if (err?.response?.status === 401) {
+                await AsyncStorage.removeItem(FINANCE_SESSION_KEY).catch(() => {});
+                return { loggedIn: false, user: null, debts: [] };
+            }
+            return { loggedIn: true, user: session.user, debts: null };
+        }
+    } catch {
+        return { loggedIn: false, user: null, debts: [] };
+    }
+}
+
+function buildFinanceReply(rawQuestion, snapshot, bcvUsd, binanceUsd) {
+    if (!snapshot?.loggedIn) {
+        return {
+            text: 'Para consultar tus finanzas, deudas o cuotas (Cashea, Krece, Ubii, tarjetas y préstamos), primero debes iniciar sesión o registrarte.\n\nSolo el panel de Finanzas requiere cuenta; todo lo demás en La Tasa funciona sin registro. Toca el botón para entrar ahora:',
+            action: { label: 'Iniciar sesión en Finanzas', tab: 'finance' },
+            skipAi: true,
+        };
+    }
+
+    const firstName = (snapshot.user?.name || '').split(' ')[0] || 'hola';
+    if (snapshot.debts === null) {
+        return {
+            text: `Hola ${firstName}, tienes tu sesión activa en Finanzas, pero no pude sincronizar tus deudas en este momento. Abre el panel para verlas al instante:`,
+            action: { label: 'Abrir mis Finanzas', tab: 'finance' },
+        };
+    }
+
+    const q = stripAccents(rawQuestion);
+    const activeDebts = (snapshot.debts || []).filter((d) => d && d.status !== 'paid');
+    const providerMatch = ['cashea', 'krece', 'ubii', 'tarjeta', 'prestamo'].find((p) => q.includes(p));
+    const filteredDebts = providerMatch
+        ? activeDebts.filter((d) => stripAccents(d.provider || '').includes(providerMatch))
+        : activeDebts;
+
+    if (activeDebts.length === 0) {
+        return {
+            text: `¡Excelente, ${firstName}! No tienes deudas ni cuotas pendientes registradas ($0,00).\n\nPuedes agregar tus cuotas de Cashea, Krece, Ubii, tarjetas o préstamos en tu panel de Finanzas:`,
+            action: { label: 'Ir a mis Finanzas', tab: 'finance' },
+        };
+    }
+
+    if (providerMatch && filteredDebts.length === 0) {
+        return {
+            text: `${firstName}, no tienes deudas pendientes con ${providerMatch.toUpperCase()} en este momento.\n\nEn total tienes ${activeDebts.length} deuda(s) activa(s) en tu panel de Finanzas:`,
+            action: { label: 'Ver mis Finanzas', tab: 'finance' },
+        };
+    }
+
+    let totalPendingUsd = 0;
+    let nextDue = null;
+    const detailLines = [];
+
+    for (const debt of filteredDebts) {
+        const pendingInsts = (debt.installments || []).filter((i) => !i.paid);
+        const debtRem = pendingInsts.reduce((acc, i) => acc + (Number(i.amountUsd) || 0), 0);
+        totalPendingUsd += debtRem;
+
+        const sorted = [...pendingInsts].sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)));
+        const nextInst = sorted[0];
+        if (nextInst && (!nextDue || String(nextInst.dueDate) < String(nextDue.dueDate))) {
+            nextDue = {
+                provider: debt.provider,
+                description: debt.description,
+                amountUsd: Number(nextInst.amountUsd) || 0,
+                dueDate: nextInst.dueDate,
+            };
+        }
+
+        detailLines.push(
+            `• ${debt.provider}${debt.description ? ` (${debt.description})` : ''}: $${formatNumber(debtRem)} (${pendingInsts.length} cuota${pendingInsts.length === 1 ? '' : 's'})`
+        );
+    }
+
+    const lines = [
+        providerMatch
+            ? `Resumen de tus deudas en ${providerMatch.toUpperCase()}, ${firstName}:`
+            : `Resumen de tus Finanzas, ${firstName}:`,
+        `Total pendiente: $${formatNumber(totalPendingUsd)} USD`,
+    ];
+    if (bcvUsd > 0) lines.push(`• A tasa BCV: ${formatNumber(totalPendingUsd * bcvUsd)} Bs`);
+    if (binanceUsd > 0) lines.push(`• A Binance P2P: ${formatNumber(totalPendingUsd * binanceUsd)} Bs`);
+
+    if (nextDue) {
+        lines.push(
+            `\nPróxima cuota: ${nextDue.provider} · $${formatNumber(nextDue.amountUsd)} (vence ${nextDue.dueDate})`
+        );
+    }
+
+    lines.push('\nDetalle:');
+    lines.push(...detailLines.slice(0, 4));
+    if (detailLines.length > 4) {
+        lines.push(`...y ${detailLines.length - 4} deuda(s) más.`);
+    }
+
+    return {
+        text: lines.join('\n'),
+        action: { label: 'Abrir mis Finanzas', tab: 'finance' },
+        summaryText: lines.join(' | '),
+    };
+}
 
 function stripAccents(str) {
     return String(str || '')
@@ -345,9 +476,10 @@ export function askManguanguaLocal(rawQuestion, context = {}) {
         };
     }
 
-    if (/(finanza|cashea|krece|ubii|deuda|gasto|tarjeta)/.test(q)) {
+    if (/(finanza|cashea|krece|ubii|deuda|gasto|tarjeta|cuota|prestamo|debo)/.test(q)) {
         return {
-            text: 'Muy pronto llega el módulo de Control Financiero a La Tasa: podrás registrar y recibir alertas de cuotas, pagos, deudas y gastos diarios (Cashea, Krece, Ubii, tarjetas de crédito y más).',
+            text: 'Para consultar o registrar tus finanzas (Cashea, Krece, Ubii, tarjetas y deudas), primero inicia sesión en el panel de Finanzas.',
+            action: { label: 'Iniciar sesión en Finanzas', tab: 'finance' },
         };
     }
 
@@ -369,8 +501,6 @@ export function askManguanguaLocal(rawQuestion, context = {}) {
  * 2) Si no hay GEMINI_API_KEY o esta offline, responde al instante con el motor local avanzado.
  */
 export async function askManguanguaSmart(rawQuestion, context = {}, recentMessages = []) {
-    const localResult = askManguanguaLocal(rawQuestion, context);
-
     const { rates, history = [], valueDate = '', analytics = null } = context;
     const bcvUsd = parseFloat(rates?.bdv?.usd?.rate) || 0;
     const bcvEur = parseFloat(rates?.bdv?.eur?.rate) || 0;
@@ -380,6 +510,63 @@ export async function askManguanguaSmart(rawQuestion, context = {}, recentMessag
     const spread = analytics?.spread || (bcvUsd > 0 && binanceUsd > 0
         ? { diffBs: binanceUsd - bcvUsd, percentage: ((binanceUsd - bcvUsd) / bcvUsd) * 100 }
         : null);
+
+    // Si pregunta sobre finanzas/deudas/cuotas, verificar primero si esta logueado en Finanzas
+    let financeSummaryText = '';
+    let financeLoggedIn = null;
+    if (isFinanceQuestion(rawQuestion)) {
+        const snapshot = await fetchFinanceSnapshot();
+        financeLoggedIn = snapshot.loggedIn;
+        const financeReply = buildFinanceReply(rawQuestion, snapshot, bcvUsd, binanceUsd);
+        if (financeReply.skipAi) {
+            return {
+                text: financeReply.text,
+                action: financeReply.action,
+                engine: 'local-finance-gate',
+            };
+        }
+        financeSummaryText = financeReply.summaryText || '';
+        // Si no hay IA en servidor o falla, devolvemos el resumen exacto con boton directo
+        try {
+            const res = await axios.post(
+                MANGUANGUA_API_URL,
+                {
+                    message: rawQuestion,
+                    history: recentMessages.slice(-6).map((m) => ({ from: m.from, text: m.text })),
+                    context: {
+                        bcvUsd,
+                        bcvEur,
+                        binanceUsd,
+                        binMin,
+                        binMax,
+                        spreadPct: spread?.percentage ?? null,
+                        spreadBs: spread?.diffBs ?? null,
+                        valueDate,
+                        trendSummary: buildTrendSummary(history),
+                        financeLoggedIn: true,
+                        financeSummary: financeSummaryText,
+                    },
+                },
+                { timeout: 6500 }
+            );
+            if (res.data?.ok && res.data?.reply) {
+                return {
+                    text: res.data.reply,
+                    action: financeReply.action,
+                    engine: 'ai',
+                };
+            }
+        } catch {
+            // Fallback al resumen exacto local
+        }
+        return {
+            text: financeReply.text,
+            action: financeReply.action,
+            engine: 'local-finance',
+        };
+    }
+
+    const localResult = askManguanguaLocal(rawQuestion, context);
 
     try {
         const res = await axios.post(
@@ -397,6 +584,8 @@ export async function askManguanguaSmart(rawQuestion, context = {}, recentMessag
                     spreadBs: spread?.diffBs ?? null,
                     valueDate,
                     trendSummary: buildTrendSummary(history),
+                    financeLoggedIn,
+                    financeSummary: financeSummaryText,
                 },
             },
             { timeout: 6500 }
