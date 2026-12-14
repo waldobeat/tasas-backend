@@ -9,6 +9,8 @@ const NativeUpdateModal = ({
     installedBuild,
     activeColors,
     theme,
+    onDownloadStarted,
+    onAlreadyUpdated,
     onClose,
 }) => {
     const [startedDownload, setStartedDownload] = useState(false);
@@ -26,6 +28,7 @@ const NativeUpdateModal = ({
     const handleDownloadApk = async () => {
         setStartedDownload(true);
         try {
+            await onDownloadStarted?.();
             const url = updateInfo.downloadUrl || 'https://tasas-backend.onrender.com/api/download';
             await Linking.openURL(url);
         } catch (e) {
@@ -35,6 +38,7 @@ const NativeUpdateModal = ({
 
     const handleDownloadUptodown = async () => {
         try {
+            await onDownloadStarted?.();
             const url = updateInfo.uptodownUrl || 'https://tasas-backend.onrender.com/api/download-uptodown';
             await Linking.openURL(url);
         } catch (e) {
@@ -124,9 +128,14 @@ const NativeUpdateModal = ({
                     </TouchableOpacity>
 
                     {!isForced && (
-                        <TouchableOpacity onPress={onClose} style={styles.laterBtn}>
-                            <Text style={[styles.laterText, { color: textSub }]}>Más tarde</Text>
-                        </TouchableOpacity>
+                        <View style={{ flexDirection: 'row', gap: 18, marginTop: 12 }}>
+                            <TouchableOpacity onPress={onClose} style={styles.laterBtn}>
+                                <Text style={[styles.laterText, { color: textSub }]}>Más tarde</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity onPress={onAlreadyUpdated} style={styles.laterBtn}>
+                                <Text style={[styles.laterText, { color: accent }]}>Ya actualicé</Text>
+                            </TouchableOpacity>
+                        </View>
                     )}
                 </View>
             </View>

@@ -37,6 +37,7 @@ const DARK_MODE_KEY = 'app_dark_mode_v1';
 const GUIDE_HIDE_UNTIL_KEY = 'guide_hide_until_v1';
 const CHRISTMAS_PROMPT_KEY = 'christmas_mode_prompt_2026_v1';
 const FINANCE_PROMO_HIDE_UNTIL_KEY = 'finance_promo_hide_until_v1';
+const ACKED_NATIVE_BUILD_KEY = 'acked_native_build_v1';
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 export default function App() {
@@ -144,16 +145,23 @@ export default function App() {
 
       checkAndFetchOTA(false);
 
-      // Comprobar si existe una nueva version nativa del APK (ej. versionCode 5)
+      // Comprobar si existe una nueva version nativa del APK (ej. versionCode 6)
       if (Platform.OS === 'android' && !__DEV__) {
         try {
-          const installedBuild = parseInt(String(Constants.nativeBuildVersion || '0'), 10) || 0;
-          const res = await axios.get('https://tasas-backend.onrender.com/api/app-version', { timeout: 8000 });
+          const [res, ackedStr] = await Promise.all([
+            axios.get('https://tasas-backend.onrender.com/api/app-version', { timeout: 8000 }),
+            AsyncStorage.getItem(ACKED_NATIVE_BUILD_KEY),
+          ]);
           const info = res.data;
-          if (info && installedBuild > 0 && Number(info.latestBuild) > installedBuild) {
+          const nativeBuild = parseInt(String(Constants.nativeBuildVersion || '0'), 10) || 0;
+          const ackedBuild = parseInt(String(ackedStr || '0'), 10) || 0;
+          const currentBuild = nativeBuild > 0 ? nativeBuild : ackedBuild;
+
+          if (info && Number(info.latestBuild) > currentBuild) {
             setNativeUpdateInfo({
               ...info,
-              forceUpdate: Boolean(info.forceUpdate || installedBuild < Number(info.minBuild || 0)),
+              currentBuild: currentBuild || 4,
+              forceUpdate: Boolean(info.forceUpdate || (nativeBuild > 0 && nativeBuild < Number(info.minBuild || 0))),
             });
             setShowNativeUpdate(true);
           }
@@ -464,9 +472,20 @@ export default function App() {
         <NativeUpdateModal
           visible={showNativeUpdate && !showPrivacy}
           updateInfo={nativeUpdateInfo}
-          installedBuild={Constants.nativeBuildVersion}
+          installedBuild={nativeUpdateInfo?.currentBuild || Constants.nativeBuildVersion || 4}
           activeColors={activeColors}
           theme={currentTheme}
+          onDownloadStarted={async () => {
+            if (nativeUpdateInfo?.latestBuild) {
+              await AsyncStorage.setItem(ACKED_NATIVE_BUILD_KEY, String(nativeUpdateInfo.latestBuild));
+            }
+          }}
+          onAlreadyUpdated={async () => {
+            if (nativeUpdateInfo?.latestBuild) {
+              await AsyncStorage.setItem(ACKED_NATIVE_BUILD_KEY, String(nativeUpdateInfo.latestBuild));
+            }
+            setShowNativeUpdate(false);
+          }}
           onClose={() => setShowNativeUpdate(false)}
         />
 
