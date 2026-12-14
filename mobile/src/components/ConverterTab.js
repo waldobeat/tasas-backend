@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import { formatNumber } from '../utils/helpers';
+import BrandLogo from './BrandLogo';
 
 const RATE_DEFS = {
     'bcv-usd': { label: 'USD BCV', short: 'USD', symbol: '$', color: '#38BDF8' },
@@ -182,9 +183,12 @@ const ConverterTab = ({ rates, selectedKey = 'bcv-usd', initialAmount = '', valu
             {/* Clean Bidirectional Converter */}
             <View ref={receiptRef} collapsable={false} style={[styles.card, { backgroundColor: surface, borderColor: border }]}>
                 <View style={styles.cardTop}>
-                    <Text style={[styles.rateInfo, { color: textSub }]}>
-                        1 {meta.short} = <Text style={{ color: meta.color, fontWeight: '800' }}>{activeRate > 0 ? `${formatNumber(activeRate)} Bs` : '--'}</Text>
-                    </Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                        <BrandLogo size={20} radius={6} glowColor={meta.color} />
+                        <Text style={[styles.rateInfo, { color: textSub }]}>
+                            1 {meta.short} = <Text style={{ color: meta.color, fontWeight: '800' }}>{activeRate > 0 ? `${formatNumber(activeRate)} Bs` : '--'}</Text>
+                        </Text>
+                    </View>
                     {valueDate ? (
                         <Text style={[styles.dateNote, { color: textSub }]}>{valueDate.split(',')[0]}</Text>
                     ) : null}

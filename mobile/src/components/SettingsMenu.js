@@ -5,6 +5,7 @@ import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
 import { OneSignal } from 'react-native-onesignal';
 import { scale, moderateScale, THEMES } from '../styles/theme';
+import BrandLogo from './BrandLogo';
 
 const SettingsMenu = ({
     visible,
@@ -104,7 +105,13 @@ const SettingsMenu = ({
                 >
                     <View style={{ width: 38, height: 4, borderRadius: 2, backgroundColor: activeColors.border, alignSelf: 'center', marginBottom: 14 }} />
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                        <Text style={{ fontSize: moderateScale(20), fontWeight: '800', color: activeColors.textDark }}>Ajustes</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                            <BrandLogo size={36} radius={11} glowColor={theme.primary} />
+                            <View>
+                                <Text style={{ fontSize: moderateScale(18), fontWeight: '800', color: activeColors.textDark, lineHeight: 21 }}>La Tasa</Text>
+                                <Text style={{ fontSize: 11.5, color: activeColors.secondary }}>Ajustes · v{appVersion}</Text>
+                            </View>
+                        </View>
                         <TouchableOpacity onPress={onClose} style={{ padding: 6, borderRadius: 16, backgroundColor: activeColors.surfaceAlt || 'rgba(255,255,255,0.06)' }}>
                             <Ionicons name="close" size={20} color={activeColors.secondary} />
                         </TouchableOpacity>

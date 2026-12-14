@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Dimensions, StatusBar, Animated, Easing, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import BrandLogo from './BrandLogo';
 
 const { width, height } = Dimensions.get('window');
 
@@ -112,9 +113,7 @@ const ChristmasSplash = ({ onFinish }) => {
                     <Text style={styles.pillText}>🎄 Navidad 2026</Text>
                 </View>
 
-                <View style={styles.logoCard}>
-                    <Ionicons name="snow" size={38} color="#34D399" />
-                </View>
+                <BrandLogo size={92} radius={26} glowColor="#34D399" style={{ marginBottom: 18 }} />
 
                 <Text style={styles.title}>La Tasa</Text>
                 <Text style={styles.subtitle}>BCV · Euro · Binance P2P</Text>

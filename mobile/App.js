@@ -11,6 +11,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import AppHeader from './src/components/AppHeader';
 import BottomNav from './src/components/BottomNav';
 import MarketTab from './src/components/MarketTab';
+import MarketSkeleton from './src/components/MarketSkeleton';
 import ConverterTab from './src/components/ConverterTab';
 import ChartsTab from './src/components/ChartsTab';
 import AlertsTab from './src/components/AlertsTab';
@@ -342,7 +343,7 @@ export default function App() {
             ) : null}
 
             {loading && !rates ? (
-              <ActivityIndicator size="large" color={currentTheme.primary} style={{ marginTop: 60 }} />
+              <MarketSkeleton activeColors={activeColors} />
             ) : (
               <>
                 {activeTab === 'market' && (

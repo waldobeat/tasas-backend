@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import BrandLogo from './BrandLogo';
 
 const getGreeting = () => {
     const h = new Date().getHours();
@@ -28,9 +29,7 @@ const AppHeader = ({
         <View style={styles.header}>
             <View style={styles.leftCol}>
                 <View style={styles.brandRow}>
-                    <View style={[styles.brandBadge, { backgroundColor: accent }]}>
-                        <Ionicons name="sparkles" size={15} color="#090B10" />
-                    </View>
+                    <BrandLogo size={30} radius={10} glowColor={accent} />
                     <Text style={[styles.brandName, { color: textMain }]}>La Tasa</Text>
                     <View style={[styles.statusChip, { backgroundColor: surface, borderColor: border }]}>
                         <View style={[styles.dot, { backgroundColor: isStale ? '#F59E0B' : '#22C55E' }]} />

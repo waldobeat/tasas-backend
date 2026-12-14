@@ -5,6 +5,7 @@ import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import Sparkline from './Sparkline';
 import AirtmPromoCard from './AirtmPromoCard';
+import BrandLogo from './BrandLogo';
 import { formatNumber } from '../utils/helpers';
 
 const MarketTab = ({
@@ -256,7 +257,10 @@ const MarketTab = ({
             <AirtmPromoCard activeColors={activeColors} />
 
             <TouchableOpacity onPress={() => Linking.openURL('https://www.bcv.org.ve')} style={styles.sourceWrap}>
-                <Text style={[styles.sourceText, { color: textSub }]}>Datos oficiales de bcv.org.ve</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 }}>
+                    <BrandLogo size={18} radius={5} />
+                    <Text style={[styles.sourceText, { color: textSub }]}>La Tasa · Datos oficiales de bcv.org.ve</Text>
+                </View>
             </TouchableOpacity>
         </View>
     );
