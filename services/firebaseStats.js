@@ -1,11 +1,16 @@
 const fs = require('fs');
 const path = require('path');
 
-let admin = null;
+let firebaseAppSdk = null;
+let firebaseDbSdk = null;
+let loadError = null;
+
 try {
-    admin = require('firebase-admin');
+    firebaseAppSdk = require('firebase-admin/app');
+    firebaseDbSdk = require('firebase-admin/database');
 } catch (err) {
-    console.warn('⚠️ firebase-admin no está instalado; usando modo respaldo local.');
+    loadError = err.message;
+    console.warn('⚠️ firebase-admin no está disponible; usando modo respaldo local:', err.message);
 }
 
 const STATS_FILE = path.join(__dirname, '../stats.json');
@@ -15,6 +20,7 @@ const PUBLIC_CACHE_TTL_MS = 20 * 1000;
 let db = null;
 let firebaseConnected = false;
 let initAttempted = false;
+let lastInitError = loadError;
 let publicCache = { data: null, expiresAt: 0 };
 
 function getCaracasDateKey(date = new Date()) {
@@ -35,21 +41,47 @@ function sanitizeKey(raw) {
     return raw.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
 }
 
+function tryParseJson(rawText) {
+    let text = String(rawText || '').trim();
+    if (!text) return null;
+
+    // Strip accidental surrounding single/double quotes
+    if ((text.startsWith("'") && text.endsWith("'")) || (text.startsWith('"') && text.endsWith('"'))) {
+        try {
+            const unwrapped = JSON.parse(text);
+            if (typeof unwrapped === 'string') text = unwrapped.trim();
+        } catch {
+            text = text.slice(1, -1).trim();
+        }
+    }
+
+    const jsonText = text.startsWith('{')
+        ? text
+        : Buffer.from(text, 'base64').toString('utf8').trim();
+
+    let parsed;
+    try {
+        parsed = JSON.parse(jsonText);
+    } catch (firstErr) {
+        // Fallback if Render textarea inserted literal newlines inside string values
+        const repaired = jsonText.replace(/\r?\n/g, ' ');
+        parsed = JSON.parse(repaired);
+    }
+
+    if (parsed && typeof parsed.private_key === 'string') {
+        parsed.private_key = parsed.private_key.replace(/\\n/g, '\n');
+    }
+    return parsed;
+}
+
 function parseServiceAccount() {
     const rawEnv = process.env.FIREBASE_SERVICE_ACCOUNT;
     if (rawEnv && rawEnv.trim()) {
-        const trimmed = rawEnv.trim();
         try {
-            const jsonText = trimmed.startsWith('{')
-                ? trimmed
-                : Buffer.from(trimmed, 'base64').toString('utf8');
-            const parsed = JSON.parse(jsonText);
-            if (parsed && parsed.private_key) {
-                parsed.private_key = parsed.private_key.replace(/\\n/g, '\n');
-            }
-            return parsed;
+            return tryParseJson(rawEnv);
         } catch (err) {
-            console.error('❌ Error parseando FIREBASE_SERVICE_ACCOUNT:', err.message);
+            lastInitError = `Error parseando FIREBASE_SERVICE_ACCOUNT: ${err.message}`;
+            console.error('❌', lastInitError);
             return null;
         }
     }
@@ -61,18 +93,16 @@ function parseServiceAccount() {
             : path.join(__dirname, '..', filePath);
         if (fs.existsSync(resolved)) {
             try {
-                const parsed = JSON.parse(fs.readFileSync(resolved, 'utf8'));
-                if (parsed && parsed.private_key) {
-                    parsed.private_key = parsed.private_key.replace(/\\n/g, '\n');
-                }
-                return parsed;
+                return tryParseJson(fs.readFileSync(resolved, 'utf8'));
             } catch (err) {
-                console.error('❌ Error leyendo FIREBASE_SERVICE_ACCOUNT_PATH:', err.message);
+                lastInitError = `Error leyendo FIREBASE_SERVICE_ACCOUNT_PATH: ${err.message}`;
+                console.error('❌', lastInitError);
                 return null;
             }
         }
     }
 
+    lastInitError = 'FIREBASE_SERVICE_ACCOUNT no configurada';
     return null;
 }
 
@@ -80,29 +110,39 @@ function initFirebase() {
     if (initAttempted) return db;
     initAttempted = true;
 
-    if (!admin) return null;
+    if (!firebaseAppSdk || !firebaseDbSdk) {
+        lastInitError = lastInitError || 'SDK de firebase-admin no cargado';
+        return null;
+    }
 
     const databaseURL = (process.env.FIREBASE_DATABASE_URL || DEFAULT_DATABASE_URL).trim();
     const serviceAccount = parseServiceAccount();
 
     if (!serviceAccount) {
-        console.log('ℹ️ FIREBASE_SERVICE_ACCOUNT no configurada; estadísticas usando respaldo local (stats.json).');
+        console.log('ℹ️', lastInitError, '— usando respaldo local (stats.json).');
         return null;
     }
 
     try {
-        if (!admin.apps.length) {
-            admin.initializeApp({
-                credential: admin.credential.cert(serviceAccount),
+        const { initializeApp, getApps, cert } = firebaseAppSdk;
+        const { getDatabase } = firebaseDbSdk;
+
+        const existingApps = getApps();
+        const app = existingApps.length > 0
+            ? existingApps[0]
+            : initializeApp({
+                credential: cert(serviceAccount),
                 databaseURL
             });
-        }
-        db = admin.database();
+
+        db = getDatabase(app);
         firebaseConnected = true;
+        lastInitError = null;
         console.log(`✅ Firebase Realtime Database conectado (${databaseURL})`);
         return db;
     } catch (err) {
-        console.error('❌ Error inicializando Firebase Admin:', err.message);
+        lastInitError = `Error inicializando Firebase Admin: ${err.message}`;
+        console.error('❌', lastInitError);
         db = null;
         firebaseConnected = false;
         return null;
@@ -148,7 +188,7 @@ function invalidateCache() {
 async function trackUniqueEntity(bucket, entityId, uniqueField, extraMeta = {}) {
     const database = initFirebase();
     const cleanId = sanitizeKey(entityId);
-    if (!database || !cleanId) return;
+    if (!database || !cleanId || !firebaseDbSdk) return;
 
     const today = getCaracasDateKey();
     const nowIso = new Date().toISOString();
@@ -181,12 +221,13 @@ async function trackUniqueEntity(bucket, entityId, uniqueField, extraMeta = {}) 
     });
 
     if (result.committed && (isNewOverall || isNewToday)) {
+        const inc = firebaseDbSdk.ServerValue.increment(1);
         const updates = {};
         if (isNewOverall) {
-            updates[`totals/${uniqueField}`] = admin.database.ServerValue.increment(1);
+            updates[`totals/${uniqueField}`] = inc;
         }
         if (isNewToday) {
-            updates[`daily/${today}/${uniqueField}`] = admin.database.ServerValue.increment(1);
+            updates[`daily/${today}/${uniqueField}`] = inc;
         }
         await database.ref('stats').update(updates);
         invalidateCache();
@@ -199,10 +240,10 @@ async function trackDownload(channel = 'apk') {
     invalidateCache();
 
     const database = initFirebase();
-    if (!database) return { tracked: 'local', field };
+    if (!database || !firebaseDbSdk) return { tracked: 'local', field };
 
     const today = getCaracasDateKey();
-    const inc = admin.database.ServerValue.increment(1);
+    const inc = firebaseDbSdk.ServerValue.increment(1);
 
     try {
         await database.ref('stats').update({
@@ -222,10 +263,10 @@ async function trackWebVisit({ visitorId } = {}) {
     invalidateCache();
 
     const database = initFirebase();
-    if (!database) return { tracked: 'local' };
+    if (!database || !firebaseDbSdk) return { tracked: 'local' };
 
     const today = getCaracasDateKey();
-    const inc = admin.database.ServerValue.increment(1);
+    const inc = firebaseDbSdk.ServerValue.increment(1);
 
     try {
         await database.ref('stats').update({
@@ -249,10 +290,10 @@ async function trackAppOpen({ deviceId, platform = 'android', appVersion = 'unkn
     invalidateCache();
 
     const database = initFirebase();
-    if (!database) return { tracked: 'local' };
+    if (!database || !firebaseDbSdk) return { tracked: 'local' };
 
     const today = getCaracasDateKey();
-    const inc = admin.database.ServerValue.increment(1);
+    const inc = firebaseDbSdk.ServerValue.increment(1);
 
     try {
         await database.ref('stats').update({
@@ -333,6 +374,7 @@ async function getAdminStats(days = 30) {
         const local = readLocalStats();
         return {
             firebaseConnected: false,
+            error: lastInitError || null,
             databaseURL: (process.env.FIREBASE_DATABASE_URL || DEFAULT_DATABASE_URL).trim(),
             todayKey,
             totals: {
