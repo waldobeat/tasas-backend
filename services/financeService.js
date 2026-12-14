@@ -208,6 +208,14 @@ async function listUserDebts(uid) {
     return Object.values(raw).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 }
 
+function buildDebtFingerprint(provider, totalAmount, installmentsCount, firstDueDate, lateFeeUsd = 0) {
+    const p = String(provider || '').trim().toLowerCase();
+    const amt = Math.round((Number(totalAmount) || 0) * 10); // tolerancia 0.10
+    const mora = Math.round((Number(lateFeeUsd) || 0) * 10);
+    const d = firstDueDate ? String(firstDueDate).slice(0, 10) : 'nodate';
+    return `${p}|${amt}|${mora}|${installmentsCount || 1}|${d}`;
+}
+
 async function createDebt(uid, payload = {}) {
     const provider = String(payload.provider || 'Otro').trim().slice(0, 32);
     const description = String(payload.description || '').trim().slice(0, 80);
@@ -241,12 +249,36 @@ async function createDebt(uid, payload = {}) {
 
     const effectiveCount = installments.length;
     const hasAnyDate = installments.some((i) => Boolean(i.dueDate));
+    const firstInstDate = installments.find((i) => Boolean(i.dueDate))?.dueDate || firstDueDate || null;
     const lateFeeRaw = parseFloat(String(payload.lateFeeUsd || '0').replace(',', '.'));
     const lateFeeUsd = Number.isFinite(lateFeeRaw) && lateFeeRaw > 0 ? Number(lateFeeRaw.toFixed(2)) : 0;
     const todayIso = getCaracasTodayIso();
     const hasOverdue = Boolean(payload.hasOverdue)
         || lateFeeUsd > 0
         || installments.some((i) => Boolean(i.overdue) || (!i.paid && i.dueDate && i.dueDate < todayIso));
+    const fingerprint = buildDebtFingerprint(provider, totalAmount, effectiveCount, firstInstDate, lateFeeUsd);
+
+    // Anti-duplicados: evitar registrar dos veces la misma deuda activa (ej. capturas repetidas)
+    if (!payload.allowDuplicate) {
+        const existingDebts = await listUserDebts(uid);
+        const dup = existingDebts.find((d) => {
+            if (!d || d.completed) return false;
+            if (d.fingerprint && d.fingerprint === fingerprint) return true;
+            const dFirstDate = (Array.isArray(d.installments) ? d.installments.find((i) => i.dueDate)?.dueDate : null) || null;
+            const dFp = buildDebtFingerprint(d.provider, d.totalAmount, d.installmentsCount, dFirstDate, d.lateFeeUsd || 0);
+            return dFp === fingerprint;
+        });
+        if (dup) {
+            return {
+                ok: false,
+                duplicate: true,
+                status: 409,
+                error: `Deuda duplicada: ${provider} ($${Number(totalAmount).toFixed(2)}) ya está registrada.`,
+                existingDebt: dup
+            };
+        }
+    }
+
     const now = Date.now();
     const db = getDatabaseInstance();
 
@@ -268,6 +300,7 @@ async function createDebt(uid, payload = {}) {
         intervalDays,
         hasDueDate: hasAnyDate,
         hasOverdue,
+        fingerprint,
         installments,
         completed: installments.every((i) => Boolean(i.paid)),
         createdAt: now,
@@ -414,8 +447,9 @@ function diffDaysIso(fromIso, toIso) {
 }
 
 /**
- * Revisa todas las deudas activas y envia push de OneSignal cuando una cuota
- * con fecha programada vence HOY (0 dias) o MANANA (1 dia).
+ * Revisa todas las deudas activas y envia push de OneSignal cada 6 horas cuando:
+ * - Faltan 2 dias, 1 dia o vence HOY (daysLeft <= 2)
+ * - O YA ESTA VENCIDA (daysLeft < 0): sigue notificando cada 6 horas hasta que se marque pagada.
  * Las deudas/cuotas SIN fecha (dueDate == null) nunca generan notificacion.
  */
 async function sendDueDateReminders() {
@@ -423,6 +457,8 @@ async function sendDueDateReminders() {
     if (!db) return { checked: 0, sent: 0 };
 
     const todayIso = getCaracasTodayIso();
+    const nowMs = Date.now();
+    const SIX_HOURS_MS = 5.5 * 60 * 60 * 1000; // margen para jitter del cron cada 6h
     let checked = 0;
     let sent = 0;
 
@@ -445,28 +481,52 @@ async function sendDueDateReminders() {
                     checked++;
 
                     const daysLeft = diffDaysIso(todayIso, inst.dueDate);
-                    if (daysLeft === null || daysLeft < 0 || daysLeft > 1) continue;
-                    if (inst.remindedDate === todayIso) continue;
+                    if (daysLeft === null || daysLeft > 2) continue;
+
+                    const lastSent = Number(inst.lastRemindedAt || 0);
+                    if (lastSent > 0 && (nowMs - lastSent) < SIX_HOURS_MS) continue;
 
                     const amtStr = Number(inst.amount || 0).toLocaleString('es-VE', {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2
                     });
-                    const whenText = daysLeft === 0 ? 'vence HOY' : 'vence MAÑANA';
-                    const title = daysLeft === 0
-                        ? `⏰ Cuota de ${debt.provider} vence HOY`
-                        : `📅 Recordatorio: ${debt.provider} vence mañana`;
-                    const body = `Tu cuota #${inst.number} de ${debt.provider}${debt.description && debt.description !== debt.provider ? ` (${debt.description})` : ''} por $${amtStr} USD ${whenText} (${inst.dueDate}).`;
+                    const mora = Number(debt.lateFeeUsd || 0);
+                    const moraText = mora > 0
+                        ? ` (+ $${mora.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} mora)`
+                        : '';
+
+                    let title;
+                    let body;
+                    if (daysLeft < 0) {
+                        const overdueDays = Math.abs(daysLeft);
+                        title = `🚨 Cuota VENCIDA: ${debt.provider} (${overdueDays}d atraso)`;
+                        body = `Tu cuota #${inst.number} de ${debt.provider} por $${amtStr} USD${moraText} venció el ${inst.dueDate}. Ponte al día para evitar más mora.`;
+                    } else if (daysLeft === 0) {
+                        title = `⏰ ¡HOY vence tu cuota de ${debt.provider}!`;
+                        body = `Tu cuota #${inst.number} de ${debt.provider} por $${amtStr} USD${moraText} vence HOY (${inst.dueDate}).`;
+                    } else if (daysLeft === 1) {
+                        title = `⏳ Mañana vence tu cuota de ${debt.provider}`;
+                        body = `Recuerda pagar tu cuota #${inst.number} de ${debt.provider} por $${amtStr} USD mañana (${inst.dueDate}).`;
+                    } else {
+                        title = `📅 Faltan 2 días: cuota de ${debt.provider}`;
+                        body = `Tu cuota #${inst.number} de ${debt.provider} por $${amtStr} USD vence en 2 días (${inst.dueDate}).`;
+                    }
 
                     const res = await sendFinanceDueNotification(uid, title, body, {
                         debtId,
                         provider: debt.provider,
                         installmentNumber: inst.number,
-                        dueDate: inst.dueDate
+                        dueDate: inst.dueDate,
+                        daysLeft
                     });
 
                     if (!res?.error) {
-                        list[i] = { ...inst, remindedDate: todayIso };
+                        list[i] = {
+                            ...inst,
+                            overdue: daysLeft < 0 ? true : Boolean(inst.overdue),
+                            remindedDate: todayIso,
+                            lastRemindedAt: nowMs
+                        };
                         changed = true;
                         sent++;
                     }
@@ -479,7 +539,7 @@ async function sendDueDateReminders() {
         }
 
         if (sent > 0) {
-            console.log(`📅 Recordatorios de Finanzas enviados: ${sent} (cuotas revisadas: ${checked})`);
+            console.log(`📅 Recordatorios de Finanzas (cada 6h) enviados: ${sent} (cuotas revisadas: ${checked})`);
         }
     } catch (err) {
         console.warn('⚠️ Error en sendDueDateReminders:', err.message);

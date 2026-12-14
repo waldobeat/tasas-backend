@@ -1131,7 +1131,7 @@ export async function askManguanguaSmart(rawQuestion, context = {}, recentMessag
         }
     }
 
-    // E) Si pregunta sobre finanzas/deudas/cuotas ("cuanto debo", "saca las cuentas", "agregaste?")
+    // E) Si pregunta sobre finanzas/deudas/cuotas/mora/presupuesto -> consultar Firebase y potenciar respuesta con Gemini IA
     let financeSummaryText = '';
     let financeLoggedIn = null;
     if (isFinanceQuestion(rawQuestion)) {
@@ -1146,6 +1146,41 @@ export async function askManguanguaSmart(rawQuestion, context = {}, recentMessag
             };
         }
         financeSummaryText = financeReply.summaryText || '';
+
+        // Enviar datos reales de sus deudas a Gemini para respuestas estrategicas e inteligentes
+        try {
+            const res = await axios.post(
+                MANGUANGUA_API_URL,
+                {
+                    message: rawQuestion,
+                    history: recentMessages.slice(-10).map((m) => ({ from: m.from, text: m.text })),
+                    context: {
+                        bcvUsd,
+                        bcvEur,
+                        binanceUsd,
+                        binMin,
+                        binMax,
+                        spreadPct: spread?.percentage ?? null,
+                        spreadBs: spread?.diffBs ?? null,
+                        valueDate,
+                        trendSummary: buildTrendSummary(history),
+                        financeLoggedIn: true,
+                        financeSummary: financeSummaryText,
+                    },
+                },
+                { timeout: 10000 }
+            );
+            if (res.data?.ok && res.data?.reply) {
+                return {
+                    text: res.data.reply,
+                    action: financeReply.action,
+                    engine: 'ai-finance',
+                };
+            }
+        } catch {
+            // Fallback instantaneo al motor local exacto
+        }
+
         return {
             text: financeReply.text,
             action: financeReply.action,
@@ -1155,12 +1190,24 @@ export async function askManguanguaSmart(rawQuestion, context = {}, recentMessag
 
     const localResult = askManguanguaLocal(rawQuestion, context);
 
+    // Tambien enriquecer preguntas generales con el snapshot financiero si esta logueado (ej. "si cobro $100 que hago?")
+    try {
+        const session = await getFinanceSession();
+        if (session?.token) {
+            const snap = await fetchFinanceSnapshot();
+            if (snap.loggedIn && Array.isArray(snap.debts) && snap.debts.length > 0) {
+                financeLoggedIn = true;
+                financeSummaryText = buildFinanceReply('resumen', snap, bcvUsd, binanceUsd).summaryText || '';
+            }
+        }
+    } catch {}
+
     try {
         const res = await axios.post(
             MANGUANGUA_API_URL,
             {
                 message: rawQuestion,
-                history: recentMessages.slice(-6).map((m) => ({ from: m.from, text: m.text })),
+                history: recentMessages.slice(-10).map((m) => ({ from: m.from, text: m.text })),
                 context: {
                     bcvUsd,
                     bcvEur,
@@ -1175,7 +1222,7 @@ export async function askManguanguaSmart(rawQuestion, context = {}, recentMessag
                     financeSummary: financeSummaryText,
                 },
             },
-            { timeout: 6500 }
+            { timeout: 10000 }
         );
 
         if (res.data?.ok && res.data?.reply) {

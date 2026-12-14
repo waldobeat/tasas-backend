@@ -212,9 +212,9 @@ const setupCronJobs = () => {
         ]);
     }, { scheduled: true, timezone });
 
-    // 3. Finance due-date reminders: 9:00 AM and 6:00 PM Caracas time (deduplicated per day)
-    cron.schedule('0 9,18 * * *', async () => {
-        console.log('📅 Checking finance due-date reminders...');
+    // 3. Finance due-date reminders: every 6 hours (Caracas time) for <=2 days remaining and overdue installments
+    cron.schedule('0 */6 * * *', async () => {
+        console.log('📅 Checking finance due-date reminders (every 6h)...');
         await sendDueDateReminders();
     }, { scheduled: true, timezone });
 

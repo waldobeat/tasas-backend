@@ -224,6 +224,7 @@ router.post('/scan-screenshot', requireFinanceAuth, async (req, res) => {
 
         const createdDebts = [];
         const needsProviderDebts = [];
+        const skippedDuplicates = [];
         let totalAddedUsd = 0;
         const unknownNames = new Set(['', 'null', 'none', 'otro', 'otra', 'desconocido', 'desconocida', 'n/a', 'na', 'sin nombre', 'empresa', 'proveedor', 'tienda', 'deuda']);
 
@@ -267,7 +268,26 @@ router.post('/scan-screenshot', requireFinanceAuth, async (req, res) => {
             if (result.ok && result.debt) {
                 createdDebts.push(result.debt);
                 totalAddedUsd += Number(result.debt.totalAmount) || 0;
+            } else if (result.duplicate) {
+                skippedDuplicates.push({
+                    provider: normalizedPayload.provider,
+                    totalAmount: normalizedPayload.totalAmount,
+                    reason: result.error
+                });
             }
+        }
+
+        if (createdDebts.length === 0 && needsProviderDebts.length === 0 && skippedDuplicates.length > 0) {
+            return res.status(200).json({
+                ok: true,
+                destroyed: true,
+                allDuplicates: true,
+                createdDebts: [],
+                needsProvider: false,
+                needsProviderDebts: [],
+                skippedDuplicates,
+                totalAddedUsd: 0
+            });
         }
 
         if (createdDebts.length === 0 && needsProviderDebts.length === 0) {
@@ -285,6 +305,7 @@ router.post('/scan-screenshot', requireFinanceAuth, async (req, res) => {
             createdDebts,
             needsProvider: needsProviderDebts.length > 0,
             needsProviderDebts,
+            skippedDuplicates,
             totalAddedUsd: Number(totalAddedUsd.toFixed(2)),
             allDebts
         });

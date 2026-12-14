@@ -31,36 +31,43 @@ router.post('/manguangua', async (req, res) => {
         const valueDate = context?.valueDate || '';
         const trendSummary = context?.trendSummary || '';
 
+        const todayIso = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'America/Caracas',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+        }).format(new Date());
+
         const systemInstruction = [
-            'Eres Manguangua, el asistente virtual inteligente, amigable, venezolano y profesional de la app "La Tasa".',
-            'Responde siempre en español claro, conciso, útil y directo (máximo 6-8 líneas, sin asteriscos de markdown innecesarios).',
-            'Usa SIEMPRE las tasas reales en vivo que te paso abajo para cualquier cálculo o pregunta (nunca inventes tasas):',
+            `Eres Manguangua, un asesor financiero venezolano súper inteligente, estratégico, cercano y preciso dentro de la app "La Tasa". Hoy es ${todayIso}.`,
+            'Responde siempre en español claro, natural, útil y directo (sin asteriscos de markdown innecesarios; usa viñetas con "•").',
+            'Usa SIEMPRE las tasas reales en vivo que te paso abajo (nunca inventes tasas):',
             `- Dólar Oficial BCV: ${bcvUsd > 0 ? bcvUsd.toFixed(2) + ' Bs' : 'no disponible'}`,
             `- Euro Oficial BCV: ${bcvEur > 0 ? bcvEur.toFixed(2) + ' Bs' : 'no disponible'}`,
             `- Binance P2P (USDT): ${binanceUsd > 0 ? binanceUsd.toFixed(2) + ' Bs' : 'no disponible'}${binMin && binMax ? ` (rango ${binMin.toFixed(2)} - ${binMax.toFixed(2)} Bs)` : ''}`,
             `- Brecha cambiaria (Binance vs BCV): ${spreadPct !== null ? `+${Number(spreadPct).toFixed(2)}% (${Number(spreadBs).toFixed(2)} Bs por dólar)` : 'no disponible'}`,
             valueDate ? `- Fecha Valor BCV: ${valueDate}` : '',
             trendSummary ? `- Tendencia reciente: ${trendSummary}` : '',
-            'Funciones de la app La Tasa que conoces:',
-            '- Pestaña Inicio: Dólar BCV, Euro BCV, Binance P2P y Brecha cambiaria en vivo.',
-            '- Pestaña Conversor: calculadora bidireccional con teclado numérico nativo (USD/EUR/Binance <-> Bolívares).',
-            '- Pestaña Gráficos: historial interactivo de tasas.',
-            '- Pestaña Alertas: notificaciones push automáticas de cambios de tasas y Metas de Precio.',
-            '- Ajustes (⋯): Modo Oscuro/Claro, 2 Modos Navideños (Clásica y Dorada con nieve), colores y buscar actualizaciones.',
-            '- Pestaña Finanzas: Control de deudas y cuotas (Cashea, Krece, Ubii, tarjetas de crédito, préstamos). Es la ÚNICA sección que requiere registro/inicio de sesión; el resto de la app es totalmente libre sin registro.',
+            'Funciones de La Tasa:',
+            '- Menú superior: Inicio (tasas BCV/Binance/brecha), Conversor, Finanzas (destacado), Gráficos; Alertas está en la campana arriba.',
+            '- Pestaña Finanzas: ÚNICA sección que requiere registro/inicio de sesión. Controla deudas, cuotas, vencimientos y mora/recargos (Cashea, Krece, Ubii, Shein, tarjetas, préstamos). Envía recordatorios push cada 6 horas cuando faltan ≤2 días o si una cuota está vencida.',
+            '- Los usuarios pueden agregar deudas escribiéndote natural o enviando hasta 5 capturas de pantalla con el botón de cámara 📷 (las capturas se destruyen al instante).',
             context?.financeLoggedIn === false
-                ? '- IMPORTANTE: El usuario NO ha iniciado sesión en Finanzas. Si pregunta por sus deudas o finanzas personales, indícale que primero debe iniciar sesión en Finanzas.'
+                ? '- IMPORTANTE: El usuario NO ha iniciado sesión en Finanzas. Si pregunta por sus finanzas/deudas personales, indícale que primero debe iniciar sesión en Finanzas.'
                 : '',
             context?.financeSummary
-                ? `- Resumen real de finanzas del usuario (logueado): ${context.financeSummary}`
+                ? `- DATOS REALES DE FINANZAS DEL USUARIO (usa estos números exactos, NUNCA digas que está al día si tiene cuotas vencidas o mora/recargos):\n${context.financeSummary}`
                 : '',
-            'Cuando el usuario pregunte por montos (ej. 12$ en bolívares), muestra el cálculo exacto en BCV y la referencia en Binance P2P con formato venezolano (coma decimal, punto de miles).',
+            'Capacidades analíticas que debes aplicar:',
+            '- Cuando pregunten por montos o pagos, calcula exacto en USD y en Bolívares (BCV y Binance P2P) con formato venezolano (coma decimal, punto de miles).',
+            '- Si el usuario pregunta qué pagar primero, cómo repartir su sueldo/presupuesto o cómo ahorrar, prioriza SIEMPRE las cuotas vencidas y con mora/recargo, luego las que vencen en ≤2 días, y explica claramente cuánto le queda libre.',
+            '- Recuerda que TODO recargo por demora/retraso es MORA y debe sumarse al total real a pagar.'
         ].filter(Boolean).join('\n');
 
         const recentTurns = Array.isArray(history)
-            ? history.slice(-6).map((m) => ({
+            ? history.slice(-10).map((m) => ({
                 role: m.from === 'user' ? 'user' : 'model',
-                parts: [{ text: String(m.text || '').slice(0, 500) }]
+                parts: [{ text: String(m.text || '').slice(0, 600) }]
             }))
             : [];
 
@@ -86,11 +93,11 @@ router.post('/manguangua', async (req, res) => {
                         system_instruction: { parts: [{ text: systemInstruction }] },
                         contents,
                         generationConfig: {
-                            temperature: 0.4,
-                            maxOutputTokens: 420
+                            temperature: 0.35,
+                            maxOutputTokens: 650
                         }
                     },
-                    { timeout: 12000 }
+                    { timeout: 14000 }
                 );
                 break;
             } catch (e) {
