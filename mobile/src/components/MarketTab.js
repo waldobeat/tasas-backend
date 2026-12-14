@@ -5,6 +5,7 @@ import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import Sparkline from './Sparkline';
 import AirtmPromoCard from './AirtmPromoCard';
+import FinanceComingSoonCard from './FinanceComingSoonCard';
 import { formatNumber } from '../utils/helpers';
 
 const MarketTab = ({
@@ -290,6 +291,8 @@ const MarketTab = ({
                     </ScrollView>
                 </View>
             )}
+
+            <FinanceComingSoonCard activeColors={activeColors} theme={theme} />
 
             <AirtmPromoCard activeColors={activeColors} />
 
