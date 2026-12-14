@@ -666,6 +666,95 @@
             cursor: pointer;
             padding: 0;
         }
+
+        /* PLAY PROTECT INSTALL GUIDE */
+        .install-guide {
+            margin-top: 16px;
+            text-align: left;
+            background: rgba(245, 158, 11, 0.08);
+            border: 1px solid rgba(245, 158, 11, 0.3);
+            border-radius: 18px;
+            padding: 14px 15px;
+        }
+
+        .install-guide-header {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            margin-bottom: 8px;
+        }
+
+        .install-guide-icon {
+            width: 30px;
+            height: 30px;
+            border-radius: 10px;
+            background: rgba(245, 158, 11, 0.18);
+            color: #FBBF24;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.92rem;
+            flex-shrink: 0;
+        }
+
+        .install-guide-title {
+            font-size: 0.85rem;
+            font-weight: 800;
+            color: #FDE68A;
+            line-height: 1.25;
+        }
+
+        .install-guide-desc {
+            margin: 0 0 10px;
+            font-size: 0.76rem;
+            color: #CBD5E1;
+            line-height: 1.45;
+        }
+
+        .install-steps {
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .install-steps li {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            font-size: 0.76rem;
+            color: #E2E8F0;
+            line-height: 1.4;
+        }
+
+        .step-num {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: rgba(0, 229, 255, 0.18);
+            border: 1px solid rgba(0, 229, 255, 0.4);
+            color: var(--cyan);
+            font-size: 0.7rem;
+            font-weight: 900;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+
+        .install-guide-foot {
+            margin-top: 10px;
+            padding-top: 8px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            font-size: 0.72rem;
+            color: var(--secondary);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
     </style>
 </head>
 <body>
@@ -800,6 +889,35 @@
                 <span><i class="fab fa-android"></i> Android 7.0+</span>
                 <span><i class="fas fa-bolt"></i> Actualización automática</span>
                 <span><i class="fas fa-check-circle"></i> 100% Gratis</span>
+            </div>
+
+            <!-- PLAY PROTECT INSTALL NOTICE -->
+            <div class="install-guide">
+                <div class="install-guide-header">
+                    <div class="install-guide-icon"><i class="fas fa-shield-alt"></i></div>
+                    <div class="install-guide-title">¿Te aparece el aviso de Google Play Protect?</div>
+                </div>
+                <p class="install-guide-desc">
+                    Es normal al instalar una app Android descargada fuera de Google Play. <strong>La Tasa es 100% segura</strong> y está verificada en Uptodown. Para instalarla:
+                </p>
+                <ol class="install-steps">
+                    <li>
+                        <span class="step-num">1</span>
+                        <span>Si el navegador pregunta por seguridad, acepta descargar el archivo <strong>app.apk</strong>.</span>
+                    </li>
+                    <li>
+                        <span class="step-num">2</span>
+                        <span>En la pantalla de <strong>Google Play Protect</strong>, toca en <strong>"Más detalles"</strong>.</span>
+                    </li>
+                    <li>
+                        <span class="step-num">3</span>
+                        <span>Presiona <strong>"Instalar de todas formas"</strong> (y si lo pide, activa <em>Permitir desde esta fuente</em>).</span>
+                    </li>
+                </ol>
+                <div class="install-guide-foot">
+                    <i class="fas fa-check-circle" style="color: var(--mint);"></i>
+                    <span>También puedes descargarla sin fricción desde la tienda <strong>Uptodown</strong> arriba.</span>
+                </div>
             </div>
         </section>
 
