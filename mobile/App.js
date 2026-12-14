@@ -16,6 +16,7 @@ import ChartsTab from './src/components/ChartsTab';
 import AlertsTab from './src/components/AlertsTab';
 import SettingsMenu from './src/components/SettingsMenu';
 import PrivacyModal from './src/components/PrivacyModal';
+import AppGuideModal from './src/components/AppGuideModal';
 import ChristmasSplash from './src/components/ChristmasSplash';
 import UpdateModal from './src/components/UpdateModal';
 import { THEMES, LIGHT_PALETTE, DARK_PALETTE } from './src/styles/theme';
@@ -26,6 +27,8 @@ const PRIVACY_KEY = 'privacy_accepted_v1';
 const COOKIE_KEY = 'cookies_accepted_v1';
 const THEME_KEY = 'app_theme_v1';
 const DARK_MODE_KEY = 'app_dark_mode_v1';
+const GUIDE_HIDE_UNTIL_KEY = 'guide_hide_until_v1';
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 export default function App() {
   const {
@@ -59,6 +62,7 @@ export default function App() {
   const [showPrivacy, setShowPrivacy] = useState(false);
   const [showCookies, setShowCookies] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
   const [isAppReady, setIsAppReady] = useState(false);
 
   const [showUpdateModal, setShowUpdateModal] = useState(false);
@@ -101,15 +105,21 @@ export default function App() {
 
   useEffect(() => {
     (async () => {
-      const [pPrivacy, pCookies, savedTheme, savedDarkMode] = await Promise.all([
+      const [pPrivacy, pCookies, savedTheme, savedDarkMode, guideHideUntil] = await Promise.all([
         AsyncStorage.getItem(PRIVACY_KEY),
         AsyncStorage.getItem(COOKIE_KEY),
         AsyncStorage.getItem(THEME_KEY),
         AsyncStorage.getItem(DARK_MODE_KEY),
+        AsyncStorage.getItem(GUIDE_HIDE_UNTIL_KEY),
       ]);
 
       if (!pPrivacy) setShowPrivacy(true);
       else if (!pCookies) setShowCookies(true);
+
+      const hideUntilTs = guideHideUntil ? parseInt(guideHideUntil, 10) : 0;
+      if (!hideUntilTs || Date.now() > hideUntilTs) {
+        setShowGuide(true);
+      }
 
       if (savedTheme && THEMES[savedTheme]) setActiveThemeKey(savedTheme);
       if (savedDarkMode !== null) setDarkMode(savedDarkMode === 'true');
@@ -196,6 +206,15 @@ export default function App() {
   const handleAcceptCookies = async () => {
     await AsyncStorage.setItem(COOKIE_KEY, 'true');
     setShowCookies(false);
+  };
+
+  const handleCloseGuide = async (dontShow7Days) => {
+    setShowGuide(false);
+    if (dontShow7Days) {
+      await AsyncStorage.setItem(GUIDE_HIDE_UNTIL_KEY, String(Date.now() + SEVEN_DAYS_MS));
+    } else {
+      await AsyncStorage.removeItem(GUIDE_HIDE_UNTIL_KEY);
+    }
   };
 
   const handleSelectConvert = (key, amount = '') => {
@@ -353,7 +372,15 @@ export default function App() {
           changeTheme={changeTheme}
           theme={currentTheme}
           onOpenPrivacy={() => setShowPrivacy(true)}
+          onOpenGuide={() => setShowGuide(true)}
           onCheckUpdates={() => checkAndFetchOTA(true)}
+        />
+
+        <AppGuideModal
+          visible={showGuide && !showPrivacy}
+          onClose={handleCloseGuide}
+          activeColors={activeColors}
+          theme={currentTheme}
         />
 
         <PrivacyModal

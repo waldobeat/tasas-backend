@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import Sparkline from './Sparkline';
+import AirtmPromoCard from './AirtmPromoCard';
 import { formatNumber } from '../utils/helpers';
 
 const MarketTab = ({
@@ -289,6 +290,8 @@ const MarketTab = ({
                     </ScrollView>
                 </View>
             )}
+
+            <AirtmPromoCard activeColors={activeColors} />
 
             <TouchableOpacity onPress={() => Linking.openURL('https://www.bcv.org.ve')} style={styles.sourceWrap}>
                 <Text style={[styles.sourceText, { color: textSub }]}>Datos oficiales de bcv.org.ve</Text>

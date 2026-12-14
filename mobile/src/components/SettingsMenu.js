@@ -17,6 +17,7 @@ const SettingsMenu = ({
     changeTheme,
     setActiveModule,
     onOpenPrivacy,
+    onOpenGuide,
     onCheckUpdates,
     theme
 }) => {
@@ -177,6 +178,14 @@ const SettingsMenu = ({
                                         v{appVersion} · Canal: {updateChannel}
                                     </Text>
                                 </View>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                onPress={() => { onOpenGuide?.(); onClose(); }}
+                                style={{ flexDirection: 'row', alignItems: 'center', padding: scale(12), borderBottomWidth: 1, borderBottomColor: activeColors.border }}
+                            >
+                                <Ionicons name="book-outline" size={18} color={theme.primary} style={{ marginRight: 12 }} />
+                                <Text style={{ flex: 1, color: activeColors.textDark, fontWeight: '600' }}>Ver instructivo de la app</Text>
                             </TouchableOpacity>
 
                             <TouchableOpacity
