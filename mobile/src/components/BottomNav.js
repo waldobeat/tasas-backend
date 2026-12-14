@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 const TABS = [
     { key: 'market', label: 'Inicio', icon: 'home-outline', activeIcon: 'home' },
     { key: 'converter', label: 'Conversor', icon: 'swap-horizontal-outline', activeIcon: 'swap-horizontal' },
+    { key: 'finance', label: 'Finanzas', icon: 'wallet-outline', activeIcon: 'wallet' },
     { key: 'charts', label: 'Gráficos', icon: 'analytics-outline', activeIcon: 'analytics' },
     { key: 'alerts', label: 'Alertas', icon: 'notifications-outline', activeIcon: 'notifications' },
 ];

@@ -15,6 +15,7 @@ import BottomNav from './src/components/BottomNav';
 import MarketTab from './src/components/MarketTab';
 import MarketSkeleton from './src/components/MarketSkeleton';
 import ConverterTab from './src/components/ConverterTab';
+import FinanceTab from './src/components/FinanceTab';
 import ChartsTab from './src/components/ChartsTab';
 import AlertsTab from './src/components/AlertsTab';
 import SettingsMenu from './src/components/SettingsMenu';
@@ -489,6 +490,14 @@ export default function App() {
                     selectedKey={converterSelection.key}
                     initialAmount={converterSelection.amount}
                     valueDate={valueDate}
+                    activeColors={activeColors}
+                    theme={currentTheme}
+                  />
+                )}
+
+                {activeTab === 'finance' && (
+                  <FinanceTab
+                    rates={rates}
                     activeColors={activeColors}
                     theme={currentTheme}
                   />
