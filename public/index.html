@@ -8,29 +8,25 @@
 
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9257287865743639" crossorigin="anonymous"></script>
 
-    <title>La Tasa — Dólar BCV, Euro y Binance P2P en Venezuela</title>
+    <title>La Tasa — Dólar BCV Hoy | Descarga la App Android</title>
+    <meta name="description" content="Consulta el precio del Dólar BCV hoy en Venezuela y descarga la app oficial de La Tasa para Android con Euro, Binance P2P, calculadora y alertas en tiempo real.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
 
     <style>
         :root {
             --bg-color: #05070B;
-            --bg-elevated: #0C111D;
-            --card-bg: rgba(17, 24, 39, 0.72);
-            --card-hover: rgba(24, 34, 54, 0.88);
+            --card-bg: rgba(15, 23, 42, 0.78);
             --secondary: #94A3B8;
             --text-main: #F8FAFC;
             --border: rgba(255, 255, 255, 0.09);
-            --input-bg: rgba(5, 7, 11, 0.75);
             --cyan: #00E5FF;
-            --orange: #FB923C;
-            --binance: #F0B90B;
             --mint: #00FF9D;
             --danger: #F87171;
-            --radius-lg: 22px;
-            --radius-md: 14px;
+            --radius-xl: 28px;
+            --radius-lg: 20px;
         }
 
         * {
@@ -46,9 +42,14 @@
             min-height: 100vh;
             overflow-x: hidden;
             position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px 16px 32px;
         }
 
-        /* Ambient Aurora Background */
+        /* Ambient Aurora */
         .aurora-bg {
             position: fixed;
             inset: 0;
@@ -60,116 +61,102 @@
         .aurora-orb {
             position: absolute;
             border-radius: 50%;
-            filter: blur(95px);
-            opacity: 0.16;
+            filter: blur(100px);
+            opacity: 0.18;
         }
 
         .orb-1 {
             width: 420px;
             height: 420px;
             background: var(--cyan);
-            top: -140px;
+            top: -150px;
             left: -120px;
         }
 
         .orb-2 {
-            width: 460px;
-            height: 460px;
-            background: #6366F1;
-            top: 220px;
-            right: -180px;
-            opacity: 0.12;
+            width: 380px;
+            height: 380px;
+            background: var(--mint);
+            bottom: -140px;
+            right: -120px;
+            opacity: 0.14;
         }
 
         .orb-3 {
-            width: 340px;
-            height: 340px;
-            background: var(--mint);
-            bottom: -140px;
-            left: 20%;
-            opacity: 0.08;
+            width: 300px;
+            height: 300px;
+            background: #3B82F6;
+            top: 40%;
+            left: 50%;
+            transform: translateX(-50%);
+            opacity: 0.1;
         }
 
-        .app-shell {
+        .landing-shell {
             position: relative;
             z-index: 1;
             width: 100%;
-            max-width: 1080px;
-            margin: 0 auto;
-            padding: 24px 18px 40px;
+            max-width: 460px;
             display: flex;
             flex-direction: column;
-            gap: 20px;
+            gap: 18px;
         }
 
-        /* HEADER */
-        header {
+        /* BRAND BAR */
+        .brand-bar {
             display: flex;
-            flex-wrap: wrap;
+            align-items: center;
             justify-content: space-between;
-            align-items: center;
-            gap: 14px;
-            padding: 14px 18px;
-            background: var(--card-bg);
-            backdrop-filter: blur(16px);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-lg);
+            gap: 12px;
+            padding: 4px 4px;
         }
 
-        .brand-row {
+        .brand-left {
             display: flex;
             align-items: center;
-            gap: 14px;
+            gap: 12px;
         }
 
         .brand-icon {
-            width: 46px;
-            height: 46px;
-            border-radius: 15px;
+            width: 44px;
+            height: 44px;
+            border-radius: 14px;
             background: rgba(0, 229, 255, 0.14);
             border: 1px solid rgba(0, 229, 255, 0.35);
             display: flex;
             align-items: center;
             justify-content: center;
             color: var(--cyan);
-            font-size: 1.25rem;
-            box-shadow: 0 0 22px rgba(0, 229, 255, 0.18);
+            font-size: 1.2rem;
+            box-shadow: 0 0 24px rgba(0, 229, 255, 0.2);
         }
 
-        .brand-title {
+        .brand-name {
             margin: 0;
-            font-size: 1.45rem;
-            font-weight: 800;
+            font-size: 1.35rem;
+            font-weight: 900;
             letter-spacing: -0.02em;
-            display: flex;
-            align-items: center;
-            gap: 8px;
+            line-height: 1.1;
         }
 
-        .brand-sub {
-            font-size: 0.82rem;
+        .brand-date {
+            font-size: 0.78rem;
             color: var(--secondary);
             margin-top: 2px;
         }
 
-        .header-actions {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-
-        .pill {
+        .live-pill {
             display: inline-flex;
             align-items: center;
             gap: 7px;
-            padding: 7px 12px;
+            padding: 6px 12px;
             border-radius: 999px;
-            font-size: 0.78rem;
-            font-weight: 600;
+            font-size: 0.74rem;
+            font-weight: 700;
             border: 1px solid var(--border);
             background: rgba(255, 255, 255, 0.04);
             color: var(--text-main);
+            white-space: nowrap;
         }
 
         .status-dot {
@@ -181,565 +168,263 @@
         }
 
         .status-dot.stale {
-            background: var(--binance);
-            box-shadow: 0 0 8px var(--binance);
+            background: #F0B90B;
+            box-shadow: 0 0 8px #F0B90B;
         }
 
-        .refresh-btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
-            padding: 8px 14px;
-            border-radius: 12px;
-            border: 1px solid rgba(0, 229, 255, 0.35);
-            background: rgba(0, 229, 255, 0.12);
-            color: var(--cyan);
-            font-family: inherit;
-            font-size: 0.82rem;
-            font-weight: 700;
-            cursor: pointer;
-            transition: all 0.2s ease;
-        }
-
-        .refresh-btn:hover {
-            background: rgba(0, 229, 255, 0.22);
-            transform: translateY(-1px);
-        }
-
-        .refresh-btn:disabled {
-            opacity: 0.6;
-            cursor: wait;
-        }
-
-        /* RATES GRID */
-        .rates-grid {
-            display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: 14px;
-        }
-
-        @media (max-width: 920px) {
-            .rates-grid {
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-            }
-        }
-
-        @media (max-width: 540px) {
-            .rates-grid {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        .rate-card {
+        /* HERO DOLLAR CARD */
+        .hero-card {
             background: var(--card-bg);
-            backdrop-filter: blur(16px);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-lg);
-            padding: 18px;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            gap: 14px;
-            transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+            backdrop-filter: blur(18px);
+            border: 1px solid rgba(0, 229, 255, 0.26);
+            border-radius: var(--radius-xl);
+            padding: 26px 22px 24px;
+            text-align: center;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), 0 0 40px rgba(0, 229, 255, 0.08);
             position: relative;
             overflow: hidden;
         }
 
-        .rate-card:hover {
-            transform: translateY(-2px);
-            background: var(--card-hover);
-        }
-
-        .rate-card.active-calc {
-            border-color: rgba(0, 229, 255, 0.55);
-            box-shadow: 0 0 24px rgba(0, 229, 255, 0.12);
-        }
-
-        .card-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            gap: 10px;
-        }
-
-        .currency-badge {
-            display: flex;
+        .hero-tag {
+            display: inline-flex;
             align-items: center;
-            gap: 10px;
-        }
-
-        .currency-icon {
-            width: 40px;
-            height: 40px;
-            border-radius: 13px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.05rem;
+            gap: 7px;
+            padding: 6px 13px;
+            border-radius: 999px;
+            background: rgba(0, 229, 255, 0.12);
+            border: 1px solid rgba(0, 229, 255, 0.3);
+            color: var(--cyan);
+            font-size: 0.74rem;
             font-weight: 800;
-        }
-
-        .currency-name {
-            font-size: 0.98rem;
-            font-weight: 700;
-            line-height: 1.15;
-        }
-
-        .currency-source {
-            font-size: 0.72rem;
-            color: var(--secondary);
             text-transform: uppercase;
-            letter-spacing: 0.06em;
-            margin-top: 2px;
+            letter-spacing: 0.08em;
         }
 
-        .icon-btn {
-            width: 34px;
-            height: 34px;
-            border-radius: 10px;
-            border: 1px solid var(--border);
-            background: rgba(255, 255, 255, 0.04);
-            color: var(--secondary);
+        .rate-display {
+            margin: 18px 0 8px;
             display: flex;
-            align-items: center;
+            align-items: baseline;
             justify-content: center;
-            cursor: pointer;
-            transition: all 0.2s;
+            gap: 6px;
         }
 
-        .icon-btn:hover {
-            color: var(--text-main);
-            border-color: rgba(255, 255, 255, 0.25);
-            background: rgba(255, 255, 255, 0.09);
-        }
-
-        .rate-main-value {
-            font-size: 1.95rem;
+        .rate-number {
+            font-size: clamp(2.8rem, 12vw, 3.8rem);
             font-weight: 900;
-            letter-spacing: -0.03em;
-            line-height: 1.1;
+            letter-spacing: -0.04em;
+            line-height: 1;
+            background: linear-gradient(135deg, #FFFFFF 20%, var(--cyan) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
         }
 
         .rate-unit {
-            font-size: 0.95rem;
-            font-weight: 700;
-            opacity: 0.85;
-            margin-left: 3px;
+            font-size: 1.35rem;
+            font-weight: 800;
+            color: var(--cyan);
         }
 
-        .card-footer {
+        .rate-meta {
             display: flex;
-            justify-content: space-between;
             align-items: center;
-            gap: 8px;
-            padding-top: 10px;
-            border-top: 1px solid rgba(255, 255, 255, 0.06);
-            font-size: 0.75rem;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            font-size: 0.8rem;
             color: var(--secondary);
+            margin-bottom: 22px;
         }
 
-        .use-rate-btn {
-            background: transparent;
-            border: none;
-            color: inherit;
-            font-family: inherit;
-            font-size: 0.75rem;
-            font-weight: 700;
-            cursor: pointer;
+        .copy-pill {
             display: inline-flex;
             align-items: center;
-            gap: 5px;
-            padding: 4px 8px;
-            border-radius: 8px;
-            background: rgba(255, 255, 255, 0.05);
-            transition: background 0.2s;
-        }
-
-        .use-rate-btn:hover {
-            background: rgba(255, 255, 255, 0.12);
-            color: var(--text-main);
-        }
-
-        /* MAIN WORKSPACE: CONVERTER + CHART */
-        .workspace-grid {
-            display: grid;
-            grid-template-columns: 1fr 1.25fr;
-            gap: 16px;
-            align-items: stretch;
-        }
-
-        @media (max-width: 860px) {
-            .workspace-grid {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        .panel {
-            background: var(--card-bg);
-            backdrop-filter: blur(16px);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-lg);
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
-            gap: 16px;
-        }
-
-        .panel-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-
-        .panel-title {
-            font-size: 1.05rem;
-            font-weight: 800;
-            display: flex;
-            align-items: center;
-            gap: 9px;
-            margin: 0;
-        }
-
-        .panel-subtitle {
-            font-size: 0.78rem;
-            color: var(--secondary);
-        }
-
-        /* CONVERTER */
-        .rate-tabs {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 8px;
-        }
-
-        .rate-tab {
-            padding: 10px 8px;
-            border-radius: 12px;
-            border: 1px solid var(--border);
-            background: rgba(255, 255, 255, 0.03);
-            color: var(--secondary);
-            font-family: inherit;
-            font-size: 0.8rem;
-            font-weight: 700;
-            cursor: pointer;
-            transition: all 0.2s;
-            text-align: center;
-        }
-
-        .rate-tab.active {
-            color: var(--text-main);
-            background: rgba(0, 229, 255, 0.12);
-            border-color: rgba(0, 229, 255, 0.45);
-        }
-
-        .rate-tab[data-key="bcv-eur"].active {
-            background: rgba(251, 146, 60, 0.14);
-            border-color: rgba(251, 146, 60, 0.5);
-        }
-
-        .rate-tab[data-key="binance-usd"].active {
-            background: rgba(240, 185, 11, 0.14);
-            border-color: rgba(240, 185, 11, 0.5);
-        }
-
-        .converter-box {
-            background: var(--input-bg);
-            border: 1px solid var(--border);
-            border-radius: 18px;
-            padding: 16px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            position: relative;
-        }
-
-        .conv-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 12px;
-        }
-
-        .conv-label {
-            font-size: 0.72rem;
-            font-weight: 700;
-            color: var(--secondary);
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
-        }
-
-        .conv-input {
-            width: 100%;
-            background: transparent;
-            border: none;
-            outline: none;
-            color: var(--text-main);
-            font-family: inherit;
-            font-size: 2rem;
-            font-weight: 800;
-            padding: 4px 0;
-        }
-
-        .conv-unit-tag {
-            padding: 6px 12px;
-            border-radius: 10px;
-            background: rgba(255, 255, 255, 0.06);
-            border: 1px solid var(--border);
-            font-size: 0.82rem;
-            font-weight: 800;
-            white-space: nowrap;
-        }
-
-        .swap-divider {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            position: relative;
-            margin: 4px 0;
-        }
-
-        .swap-divider::before {
-            content: '';
-            position: absolute;
-            left: 0;
-            right: 0;
-            height: 1px;
-            background: var(--border);
-        }
-
-        .swap-btn {
-            position: relative;
-            z-index: 1;
-            width: 38px;
-            height: 38px;
-            border-radius: 50%;
-            border: 1px solid rgba(0, 229, 255, 0.45);
-            background: #0B1120;
-            color: var(--cyan);
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: transform 0.25s ease, background 0.2s;
-        }
-
-        .swap-btn:hover {
-            transform: rotate(180deg);
-            background: rgba(0, 229, 255, 0.16);
-        }
-
-        .conv-result {
-            font-size: 2rem;
-            font-weight: 900;
-            letter-spacing: -0.02em;
-            color: var(--mint);
-            word-break: break-word;
-        }
-
-        .presets-row {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-        }
-
-        .preset-chip {
-            flex: 1;
-            min-width: 54px;
-            padding: 8px 10px;
-            border-radius: 10px;
-            border: 1px solid var(--border);
-            background: rgba(255, 255, 255, 0.03);
-            color: var(--text-main);
-            font-family: inherit;
-            font-size: 0.8rem;
-            font-weight: 700;
-            cursor: pointer;
-            transition: all 0.18s;
-        }
-
-        .preset-chip:hover {
-            background: rgba(0, 229, 255, 0.12);
-            border-color: rgba(0, 229, 255, 0.4);
-        }
-
-        .compare-strip {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 8px;
-            padding-top: 4px;
-        }
-
-        .compare-item {
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 10px;
-        }
-
-        .compare-label {
-            font-size: 0.68rem;
-            color: var(--secondary);
-            font-weight: 600;
-        }
-
-        .compare-val {
-            font-size: 0.9rem;
-            font-weight: 800;
-            margin-top: 3px;
-        }
-
-        /* CHART PANEL */
-        .chart-controls {
-            display: flex;
             gap: 6px;
-            flex-wrap: wrap;
-        }
-
-        .chart-pill {
-            padding: 6px 11px;
+            padding: 5px 11px;
             border-radius: 999px;
             border: 1px solid var(--border);
-            background: rgba(255, 255, 255, 0.03);
-            color: var(--secondary);
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-main);
             font-family: inherit;
-            font-size: 0.75rem;
+            font-size: 0.74rem;
             font-weight: 700;
             cursor: pointer;
-            transition: all 0.2s;
+            transition: background 0.2s, border-color 0.2s;
         }
 
-        .chart-pill.active {
-            color: var(--text-main);
-            background: rgba(0, 229, 255, 0.15);
+        .copy-pill:hover {
+            background: rgba(0, 229, 255, 0.16);
             border-color: rgba(0, 229, 255, 0.45);
         }
 
-        .chart-stats {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 10px;
+        .divider {
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12), transparent);
+            margin: 0 0 20px;
         }
 
-        .stat-box {
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 10px 12px;
-        }
-
-        .stat-label {
-            font-size: 0.7rem;
-            color: var(--secondary);
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-        }
-
-        .stat-value {
-            font-size: 1rem;
+        /* LOCKED APP PROMPT */
+        .app-pitch-title {
+            margin: 0 0 6px;
+            font-size: 1.18rem;
             font-weight: 800;
-            margin-top: 3px;
+            line-height: 1.25;
         }
 
-        .chart-wrap {
-            position: relative;
-            width: 100%;
-            min-height: 245px;
-            background: rgba(5, 7, 11, 0.45);
-            border: 1px solid var(--border);
-            border-radius: 16px;
-            padding: 14px 12px 10px;
+        .app-pitch-sub {
+            margin: 0 0 18px;
+            font-size: 0.86rem;
+            color: var(--secondary);
+            line-height: 1.45;
+        }
+
+        .features-chips {
             display: flex;
-            flex-direction: column;
+            flex-wrap: wrap;
             justify-content: center;
+            gap: 8px;
+            margin-bottom: 22px;
         }
 
-        #historySvg {
-            width: 100%;
-            height: 220px;
-            overflow: visible;
-            display: block;
-        }
-
-        .chart-tooltip {
-            position: absolute;
-            top: 12px;
-            right: 12px;
-            background: rgba(15, 23, 42, 0.94);
-            border: 1px solid rgba(0, 229, 255, 0.45);
-            border-radius: 10px;
+        .feature-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
             padding: 7px 11px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border);
             font-size: 0.76rem;
-            pointer-events: none;
-            display: none;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+            font-weight: 600;
+            color: #E2E8F0;
         }
 
-        /* DOWNLOAD SECTION */
-        .download-grid {
-            display: grid;
-            grid-template-columns: 1.2fr 1fr;
-            gap: 14px;
+        .feature-chip i {
+            color: var(--mint);
+            font-size: 0.74rem;
         }
 
-        @media (max-width: 680px) {
-            .download-grid {
-                grid-template-columns: 1fr;
-            }
+        /* PRIMARY DOWNLOAD CTA */
+        .cta-primary {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            width: 100%;
+            padding: 17px 20px;
+            border-radius: 18px;
+            background: linear-gradient(135deg, #00E5FF 0%, #00FF9D 100%);
+            color: #041016;
+            text-decoration: none;
+            font-size: 1.08rem;
+            font-weight: 900;
+            letter-spacing: -0.01em;
+            box-shadow: 0 12px 32px rgba(0, 229, 255, 0.34);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            position: relative;
+            overflow: hidden;
         }
 
-        .download-card {
-            background: linear-gradient(135deg, rgba(0, 229, 255, 0.16) 0%, rgba(59, 130, 246, 0.2) 100%);
-            border: 1px solid rgba(0, 229, 255, 0.35);
-            border-radius: var(--radius-lg);
-            padding: 18px 20px;
+        .cta-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 16px 38px rgba(0, 255, 157, 0.42);
+        }
+
+        .cta-primary:active {
+            transform: translateY(0);
+        }
+
+        .cta-primary i.fab {
+            font-size: 1.45rem;
+        }
+
+        .download-stats-line {
+            margin-top: 11px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: var(--secondary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .download-stats-line strong {
+            color: var(--mint);
+        }
+
+        /* SECONDARY UPTODOWN CTA */
+        .uptodown-btn {
+            margin-top: 14px;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 16px;
-            text-decoration: none;
-            color: var(--text-main);
-            transition: transform 0.2s ease;
-        }
-
-        .download-card:hover {
-            transform: translateY(-2px);
-        }
-
-        .uptodown-card {
+            gap: 12px;
+            width: 100%;
+            padding: 12px 16px;
+            border-radius: 16px;
             background: #FFFFFF;
             color: #0F172A;
-            border-radius: var(--radius-lg);
-            padding: 16px 20px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 14px;
             text-decoration: none;
-            border: 1px solid var(--border);
+            border: 1px solid rgba(255, 255, 255, 0.15);
             transition: transform 0.2s ease;
         }
 
-        .uptodown-card:hover {
-            transform: translateY(-2px);
+        .uptodown-btn:hover {
+            transform: translateY(-1px);
         }
 
-        .uptodown-card img {
-            max-height: 44px;
+        .uptodown-text {
+            text-align: left;
+        }
+
+        .uptodown-label {
+            font-size: 0.68rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #0284C7;
+        }
+
+        .uptodown-title {
+            font-size: 0.92rem;
+            font-weight: 800;
+            margin-top: 1px;
+        }
+
+        .uptodown-btn img {
+            max-height: 36px;
             width: auto;
         }
 
-        footer {
+        .trust-row {
             display: flex;
-            flex-wrap: wrap;
-            justify-content: space-between;
             align-items: center;
-            gap: 10px;
-            padding: 14px 4px 0;
-            border-top: 1px solid var(--border);
-            font-size: 0.78rem;
+            justify-content: center;
+            gap: 14px;
+            flex-wrap: wrap;
+            margin-top: 16px;
+            font-size: 0.73rem;
             color: var(--secondary);
+        }
+
+        .trust-row span {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .trust-row i {
+            color: var(--cyan);
+        }
+
+        footer {
+            text-align: center;
+            font-size: 0.74rem;
+            color: var(--secondary);
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            padding-top: 4px;
         }
 
         footer a {
@@ -783,219 +468,92 @@
         <div class="aurora-orb orb-3"></div>
     </div>
 
-    <div class="app-shell">
+    <main class="landing-shell">
         <!-- HEADER -->
-        <header>
-            <div class="brand-row">
+        <header class="brand-bar">
+            <div class="brand-left">
                 <div class="brand-icon"><i class="fas fa-bolt"></i></div>
                 <div>
-                    <h1 class="brand-title">
-                        La Tasa
-                        <span class="pill" id="liveBadge">
-                            <span class="status-dot" id="statusDot"></span>
-                            <span id="statusText">Sincronizando...</span>
-                        </span>
-                    </h1>
-                    <div class="brand-sub" id="currentDate">Cargando fecha...</div>
+                    <h1 class="brand-name">La Tasa</h1>
+                    <div class="brand-date" id="currentDate">Venezuela</div>
                 </div>
             </div>
-
-            <div class="header-actions">
-                <div class="pill" id="valueDatePill" style="display:none;">
-                    <i class="far fa-calendar-check" style="color: var(--cyan);"></i>
-                    <span id="valueDateText">Fecha Valor: --</span>
-                </div>
-                <button class="refresh-btn" id="refreshBtn" onclick="fetchRates(true)">
-                    <i class="fas fa-sync-alt" id="refreshIcon"></i>
-                    <span>Actualizar</span>
-                </button>
+            <div class="live-pill">
+                <span class="status-dot" id="statusDot"></span>
+                <span id="statusText">Sincronizando...</span>
             </div>
         </header>
 
-        <!-- RATE CARDS -->
-        <section class="rates-grid" id="ratesGrid">
-            <div class="rate-card" style="grid-column: 1 / -1; align-items: center; padding: 36px;">
-                <i class="fas fa-circle-notch fa-spin fa-2x" style="color: var(--cyan);"></i>
-                <div style="color: var(--secondary); font-size: 0.9rem;">Consultando tasas en tiempo real...</div>
-            </div>
-        </section>
-
-        <!-- CONVERTER + CHART -->
-        <section class="workspace-grid">
-            <!-- BIDIRECTIONAL CONVERTER -->
-            <div class="panel">
-                <div class="panel-header">
-                    <div>
-                        <h2 class="panel-title"><i class="fas fa-calculator" style="color: var(--cyan);"></i> Calculadora Cambiaria</h2>
-                        <div class="panel-subtitle" id="activeRateSubtitle">Selecciona una tasa y convierte al instante</div>
-                    </div>
-                    <button class="icon-btn" onclick="copyConverterResult()" title="Copiar resultado">
-                        <i class="far fa-copy"></i>
-                    </button>
-                </div>
-
-                <div class="rate-tabs">
-                    <button class="rate-tab active" data-key="bcv-usd" onclick="selectCalcRate('bcv-usd')">USD BCV</button>
-                    <button class="rate-tab" data-key="bcv-eur" onclick="selectCalcRate('bcv-eur')">EUR BCV</button>
-                    <button class="rate-tab" data-key="binance-usd" onclick="selectCalcRate('binance-usd')">Binance P2P</button>
-                </div>
-
-                <div class="converter-box">
-                    <div class="conv-row">
-                        <div style="flex:1;">
-                            <div class="conv-label" id="fromLabel">Monto a convertir</div>
-                            <input type="number" inputmode="decimal" step="any" min="0" id="convInput" class="conv-input" value="10" oninput="updateConversion()">
-                        </div>
-                        <div class="conv-unit-tag" id="fromUnit">USD</div>
-                    </div>
-
-                    <div class="swap-divider">
-                        <button class="swap-btn" onclick="toggleSwap()" title="Invertir conversión">
-                            <i class="fas fa-exchange-alt" style="transform: rotate(90deg);"></i>
-                        </button>
-                    </div>
-
-                    <div class="conv-row">
-                        <div style="flex:1;">
-                            <div class="conv-label" id="toLabel">Recibes estimado</div>
-                            <div class="conv-result" id="convResult">0,00 Bs</div>
-                        </div>
-                        <div class="conv-unit-tag" id="toUnit">VES</div>
-                    </div>
-                </div>
-
-                <div class="presets-row" id="presetsRow"></div>
-
-                <div>
-                    <div class="conv-label" style="margin-bottom: 8px;">Comparativa instantánea (mismo monto)</div>
-                    <div class="compare-strip" id="compareStrip">
-                        <div class="compare-item">
-                            <div class="compare-label">BCV USD</div>
-                            <div class="compare-val" style="color: var(--cyan);">--</div>
-                        </div>
-                        <div class="compare-item">
-                            <div class="compare-label">BCV EUR</div>
-                            <div class="compare-val" style="color: var(--orange);">--</div>
-                        </div>
-                        <div class="compare-item">
-                            <div class="compare-label">Binance P2P</div>
-                            <div class="compare-val" style="color: var(--binance);">--</div>
-                        </div>
-                    </div>
-                </div>
+        <!-- SINGLE RATE + MANDATORY ANDROID DOWNLOAD CARD -->
+        <section class="hero-card">
+            <div class="hero-tag">
+                <i class="fas fa-landmark"></i> Dólar Oficial BCV
             </div>
 
-            <!-- HISTORICAL CHART -->
-            <div class="panel">
-                <div class="panel-header">
-                    <div>
-                        <h2 class="panel-title"><i class="fas fa-chart-line" style="color: var(--mint);"></i> Histórico de Tasas</h2>
-                        <div class="panel-subtitle" id="chartRangeSubtitle">Evolución registrada en servidor</div>
-                    </div>
-                    <div class="chart-controls">
-                        <button class="chart-pill active" data-series="bcv-usd" onclick="selectChartSeries('bcv-usd')">BCV USD</button>
-                        <button class="chart-pill" data-series="bcv-eur" onclick="selectChartSeries('bcv-eur')">BCV EUR</button>
-                        <button class="chart-pill" data-series="binance-usd" onclick="selectChartSeries('binance-usd')">Binance</button>
-                    </div>
-                </div>
-
-                <div class="chart-stats">
-                    <div class="stat-box">
-                        <div class="stat-label">Mínimo</div>
-                        <div class="stat-value" id="statMin">--</div>
-                    </div>
-                    <div class="stat-box">
-                        <div class="stat-label">Máximo</div>
-                        <div class="stat-value" id="statMax">--</div>
-                    </div>
-                    <div class="stat-box">
-                        <div class="stat-label">Variación</div>
-                        <div class="stat-value" id="statDelta">--</div>
-                    </div>
-                </div>
-
-                <div class="chart-wrap">
-                    <div class="chart-tooltip" id="chartTooltip"></div>
-                    <svg id="historySvg" viewBox="0 0 600 220" preserveAspectRatio="none"></svg>
-                </div>
+            <div class="rate-display">
+                <span class="rate-number" id="bcvUsdValue">--</span>
+                <span class="rate-unit">Bs</span>
             </div>
-        </section>
 
-        <!-- AIRTM PARTNER PROMO -->
-        <section>
-            <a href="https://app.airtm-2.com/ivt/coinomatick" target="_blank" rel="noopener" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px; background: linear-gradient(135deg, rgba(37, 99, 235, 0.16) 0%, rgba(15, 23, 42, 0.85) 100%); border: 1px solid rgba(59, 130, 246, 0.35); border-radius: var(--radius-lg); padding: 18px 22px; text-decoration: none; color: var(--text-main);">
-                <div style="display:flex; align-items:center; gap:16px; flex:1; min-width:240px;">
-                    <div style="background:#FFFFFF; padding:9px 14px; border-radius:12px; display:flex; align-items:center; justify-content:center;">
-                        <svg width="92" height="22" viewBox="0 0 110 26" aria-label="AIRTM">
-                            <path d="M3 22 L12.5 4 L22 22 M7 16 L17.5 11.5" stroke="#0F172A" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-                            <text x="27" y="21" fill="#0F172A" font-size="20" font-weight="800" letter-spacing="1" font-family="Outfit, sans-serif">IRTM</text>
-                        </svg>
-                    </div>
-                    <div>
-                        <div style="font-size:0.75rem; font-weight:700; color:#34D399; margin-bottom:2px;">
-                            <i class="fas fa-gift"></i> Invitación Oficial · Bono de bienvenida
-                        </div>
-                        <div style="font-size:1.05rem; font-weight:800;">Intercambia, ahorra en USD y gana con Airtm</div>
-                        <div style="font-size:0.8rem; color:var(--secondary); margin-top:2px;">Regístrate gratis, mueve dinero entre bancos de Venezuela, Binance o Zinli y gana recompensas.</div>
-                    </div>
-                </div>
-                <div style="background:#2563EB; color:#FFFFFF; padding:11px 18px; border-radius:14px; font-weight:800; font-size:0.86rem; white-space:nowrap;">
-                    Registrarme en Airtm <i class="fas fa-arrow-right" style="margin-left:6px;"></i>
-                </div>
-            </a>
-        </section>
+            <div class="rate-meta">
+                <span id="valueDateText">Consultando tasa oficial...</span>
+                <button class="copy-pill" id="copyBtn" onclick="copyDollarRate()" style="display:none;">
+                    <i class="far fa-copy"></i> Copiar
+                </button>
+            </div>
 
-        <!-- APP DOWNLOADS -->
-        <section class="download-grid">
-            <a href="/api/download" class="download-card" onclick="window.trackEvent && window.trackEvent('download_apk', { method: 'direct_apk' })">
-                <div>
-                    <div style="font-size: 0.72rem; font-weight: 800; color: var(--cyan); letter-spacing: 0.08em; text-transform: uppercase;">App Android Oficial</div>
-                    <div style="font-size: 1.15rem; font-weight: 800; margin: 4px 0;">Descargar La Tasa V2 (APK)</div>
-                    <div style="font-size: 0.8rem; color: var(--secondary);" id="downloadCounterText">Alertas push, widgets y modo offline</div>
-                </div>
-                <div class="pill" style="background: rgba(0, 229, 255, 0.2); border-color: rgba(0, 229, 255, 0.45); color: #fff; font-size: 0.85rem; padding: 10px 16px;">
-                    <i class="fab fa-android"></i> Descargar
-                </div>
+            <div class="divider"></div>
+
+            <h2 class="app-pitch-title">¿Quieres ver todas las tasas y calcular al instante?</h2>
+            <p class="app-pitch-sub">
+                El Euro BCV, Binance P2P, la calculadora cambiaria, gráficos y alertas automáticas están disponibles <strong>solo en nuestra app Android</strong>.
+            </p>
+
+            <div class="features-chips">
+                <span class="feature-chip"><i class="fas fa-lock-open"></i> Euro BCV y Binance P2P</span>
+                <span class="feature-chip"><i class="fas fa-calculator"></i> Calculadora rápida</span>
+                <span class="feature-chip"><i class="fas fa-bell"></i> Alertas en vivo</span>
+                <span class="feature-chip"><i class="fas fa-wifi"></i> Modo offline</span>
+            </div>
+
+            <a href="/api/download" class="cta-primary" onclick="window.trackEvent && window.trackEvent('download_apk', { method: 'direct_apk' })">
+                <i class="fab fa-android"></i>
+                <span>Descárgala aquí (APK Oficial)</span>
+                <i class="fas fa-download"></i>
             </a>
 
-            <a href="/api/download-uptodown" class="uptodown-card" target="_blank" rel="noopener" onclick="window.trackEvent && window.trackEvent('click_uptodown', { method: 'uptodown' })">
-                <div>
-                    <div style="font-size: 0.72rem; font-weight: 800; color: #0284C7; text-transform: uppercase;">Tienda Verificada</div>
-                    <div style="font-size: 1rem; font-weight: 800; margin-top: 3px;">También en Uptodown</div>
+            <div class="download-stats-line" id="downloadCounterText">
+                <i class="fas fa-shield-alt" style="color: var(--cyan);"></i>
+                <span>App oficial gratuita · Instalación directa</span>
+            </div>
+
+            <a href="/api/download-uptodown" class="uptodown-btn" target="_blank" rel="noopener" onclick="window.trackEvent && window.trackEvent('click_uptodown', { method: 'uptodown' })">
+                <div class="uptodown-text">
+                    <div class="uptodown-label">Tienda verificada</div>
+                    <div class="uptodown-title">O descárgala en Uptodown</div>
                 </div>
                 <img src="https://stc.utdstc.com/img/mediakit/download-gio-small.png" alt="Descargar en Uptodown">
             </a>
+
+            <div class="trust-row">
+                <span><i class="fab fa-android"></i> Android 7.0+</span>
+                <span><i class="fas fa-bolt"></i> Actualización automática</span>
+                <span><i class="fas fa-check-circle"></i> 100% Gratis</span>
+            </div>
         </section>
 
         <footer>
-            <div id="footer-text"><i class="fas fa-sync fa-spin"></i> Sincronizando datos...</div>
+            <div id="footer-text"><i class="fas fa-sync fa-spin"></i> Sincronizando con el servidor...</div>
             <div>
                 Fuente oficial: <a href="https://www.bcv.org.ve" target="_blank" rel="noopener">bcv.org.ve</a> · © 2026 La Tasa
             </div>
         </footer>
-    </div>
+    </main>
 
-    <div class="toast" id="toast">Copiado al portapapeles</div>
+    <div class="toast" id="toast">Tasa copiada</div>
 
     <script>
-        const state = {
-            rates: {
-                'bcv-usd': null,
-                'bcv-eur': null,
-                'binance-usd': null
-            },
-            raw: null,
-            history: [],
-            activeCalcKey: 'bcv-usd',
-            isReversed: false,
-            activeSeries: 'bcv-usd'
-        };
-
-        const RATE_META = {
-            'bcv-usd': { title: 'Dólar BCV', short: 'USD', subtitle: 'Oficial BCV', color: '#00E5FF', icon: '$' },
-            'bcv-eur': { title: 'Euro BCV', short: 'EUR', subtitle: 'Oficial BCV', color: '#FB923C', icon: '€' },
-            'binance-usd': { title: 'Binance P2P', short: 'USDT', subtitle: 'Promedio Top 5', color: '#F0B90B', icon: '₮' }
-        };
+        let currentDollarFormatted = null;
 
         function formatBs(num, decimals = 2) {
             if (!Number.isFinite(num)) return '--';
@@ -1018,11 +576,12 @@
             window.__toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
         }
 
-        async function copyText(text, label = 'Copiado') {
+        async function copyDollarRate() {
+            if (!currentDollarFormatted) return;
             try {
-                await navigator.clipboard.writeText(text);
-                showToast(`${label}: ${text}`);
-                if (window.trackEvent) window.trackEvent('copy_rate', { label });
+                await navigator.clipboard.writeText(currentDollarFormatted);
+                showToast(`Dólar BCV copiado: ${currentDollarFormatted} Bs`);
+                if (window.trackEvent) window.trackEvent('copy_rate', { label: 'Dólar BCV' });
             } catch {
                 showToast('No se pudo copiar automáticamente');
             }
@@ -1034,366 +593,42 @@
                 timeZone: 'America/Caracas',
                 weekday: 'long',
                 day: 'numeric',
-                month: 'long',
-                year: 'numeric'
+                month: 'long'
             });
             document.getElementById('currentDate').textContent = dateStr.charAt(0).toUpperCase() + dateStr.slice(1);
         }
 
-        function renderRateCards() {
-            const grid = document.getElementById('ratesGrid');
-            const bcvUsd = state.rates['bcv-usd'];
-            const bcvEur = state.rates['bcv-eur'];
-            const binanceUsd = state.rates['binance-usd'];
-
-            const cards = [
-                {
-                    key: 'bcv-usd',
-                    rate: bcvUsd,
-                    footerLeft: state.raw?.rates?.bdv?.value_date || 'Tasa Oficial BCV'
-                },
-                {
-                    key: 'bcv-eur',
-                    rate: bcvEur,
-                    footerLeft: state.raw?.eurUsdRatio ? `Relación EUR/USD: ${state.raw.eurUsdRatio.toFixed(4)}` : 'Tasa Oficial BCV'
-                },
-                {
-                    key: 'binance-usd',
-                    rate: binanceUsd,
-                    footerLeft: (state.raw?.rates?.binance?.usd?.min && state.raw?.rates?.binance?.usd?.max)
-                        ? `Rango: ${formatBs(state.raw.rates.binance.usd.min)} - ${formatBs(state.raw.rates.binance.usd.max)}`
-                        : 'Mercado P2P VES'
-                }
-            ];
-
-            let html = cards.map(c => {
-                const meta = RATE_META[c.key];
-                const isActive = state.activeCalcKey === c.key;
-                const valStr = Number.isFinite(c.rate) ? formatBs(c.rate) : '--';
-                return `
-                    <article class="rate-card ${isActive ? 'active-calc' : ''}">
-                        <div class="card-header">
-                            <div class="currency-badge">
-                                <div class="currency-icon" style="background: ${meta.color}20; color: ${meta.color}; border: 1px solid ${meta.color}45;">
-                                    ${meta.icon}
-                                </div>
-                                <div>
-                                    <div class="currency-name">${meta.title}</div>
-                                    <div class="currency-source">${meta.subtitle}</div>
-                                </div>
-                            </div>
-                            <button class="icon-btn" onclick="copyText('${valStr}', '${meta.title}')" title="Copiar tasa">
-                                <i class="far fa-copy"></i>
-                            </button>
-                        </div>
-                        <div class="rate-main-value" style="color: ${meta.color};">
-                            ${valStr}<span class="rate-unit">Bs</span>
-                        </div>
-                        <div class="card-footer">
-                            <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${c.footerLeft}</span>
-                            <button class="use-rate-btn" onclick="selectCalcRate('${c.key}')">
-                                <i class="fas fa-calculator"></i> Usar
-                            </button>
-                        </div>
-                    </article>
-                `;
-            }).join('');
-
-            // Spread / Brecha Card
-            const spread = state.raw?.spread || (bcvUsd && binanceUsd ? {
-                diffBs: binanceUsd - bcvUsd,
-                percentage: ((binanceUsd - bcvUsd) / bcvUsd) * 100
-            } : null);
-
-            const spreadPct = spread ? `${spread.percentage >= 0 ? '+' : ''}${spread.percentage.toFixed(2)}%` : '--';
-            const spreadBs = spread ? `${formatBs(spread.diffBs)} Bs` : '--';
-            const per100 = spread ? `${formatBs(spread.diffBs * 100)} Bs` : '--';
-
-            html += `
-                <article class="rate-card">
-                    <div class="card-header">
-                        <div class="currency-badge">
-                            <div class="currency-icon" style="background: rgba(0, 255, 157, 0.14); color: var(--mint); border: 1px solid rgba(0, 255, 157, 0.4);">
-                                <i class="fas fa-balance-scale"></i>
-                            </div>
-                            <div>
-                                <div class="currency-name">Brecha Cambiaria</div>
-                                <div class="currency-source">Binance vs BCV</div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="rate-main-value" style="color: var(--mint);">
-                        ${spreadPct}
-                    </div>
-                    <div class="card-footer">
-                        <span>Dif: ${spreadBs}</span>
-                        <span style="color: var(--text-main); font-weight: 700;">x$100: ${per100}</span>
-                    </div>
-                </article>
-            `;
-
-            grid.innerHTML = html;
-        }
-
-        function renderPresets() {
-            const presets = state.isReversed ? [500, 1000, 5000, 10000, 50000] : [5, 10, 20, 50, 100];
-            const row = document.getElementById('presetsRow');
-            row.innerHTML = presets.map(v => `
-                <button class="preset-chip" onclick="setPresetAmount(${v})">
-                    ${state.isReversed ? v.toLocaleString('es-VE') + ' Bs' : '$' + v}
-                </button>
-            `).join('');
-        }
-
-        function setPresetAmount(val) {
-            document.getElementById('convInput').value = val;
-            updateConversion();
-        }
-
-        function selectCalcRate(key) {
-            state.activeCalcKey = key;
-            document.querySelectorAll('.rate-tab').forEach(btn => {
-                btn.classList.toggle('active', btn.dataset.key === key);
-            });
-            renderRateCards();
-            updateConversion();
-        }
-
-        function toggleSwap() {
-            state.isReversed = !state.isReversed;
-            renderPresets();
-            updateConversion();
-        }
-
-        function updateConversion() {
-            const key = state.activeCalcKey;
-            const meta = RATE_META[key];
-            const activeRate = state.rates[key];
-            const amount = parseFloat(document.getElementById('convInput').value) || 0;
-
-            document.getElementById('fromUnit').textContent = state.isReversed ? 'VES' : meta.short;
-            document.getElementById('toUnit').textContent = state.isReversed ? meta.short : 'VES';
-            document.getElementById('fromLabel').textContent = state.isReversed ? 'Monto en Bolívares' : `Monto en ${meta.title}`;
-            document.getElementById('toLabel').textContent = state.isReversed ? `Equivalente en ${meta.short}` : 'Total en Bolívares';
-            document.getElementById('activeRateSubtitle').textContent = Number.isFinite(activeRate)
-                ? `Usando ${meta.title}: ${formatBs(activeRate, 4)} Bs`
-                : 'Esperando tasa...';
-
-            const resEl = document.getElementById('convResult');
-            if (!Number.isFinite(activeRate) || activeRate <= 0) {
-                resEl.textContent = '--';
-            } else if (state.isReversed) {
-                const converted = amount / activeRate;
-                resEl.textContent = `${formatBs(converted, 2)} ${meta.short}`;
-            } else {
-                const converted = amount * activeRate;
-                resEl.textContent = `${formatBs(converted, 2)} Bs`;
-            }
-
-            // Update 3-rate comparison strip
-            const strip = document.getElementById('compareStrip');
-            const items = ['bcv-usd', 'bcv-eur', 'binance-usd'].map(k => {
-                const r = state.rates[k];
-                const m = RATE_META[k];
-                let out = '--';
-                if (Number.isFinite(r) && r > 0) {
-                    out = state.isReversed
-                        ? `${formatBs(amount / r, 2)} ${m.short}`
-                        : `${formatBs(amount * r, 2)} Bs`;
-                }
-                return `
-                    <div class="compare-item">
-                        <div class="compare-label">${m.title}</div>
-                        <div class="compare-val" style="color: ${m.color};">${out}</div>
-                    </div>
-                `;
-            }).join('');
-            strip.innerHTML = items;
-        }
-
-        function copyConverterResult() {
-            const val = document.getElementById('convResult').textContent;
-            if (val && val !== '--') copyText(val, 'Resultado copiado');
-        }
-
-        function selectChartSeries(seriesKey) {
-            state.activeSeries = seriesKey;
-            document.querySelectorAll('.chart-pill').forEach(btn => {
-                btn.classList.toggle('active', btn.dataset.series === seriesKey);
-            });
-            renderHistoryChart();
-        }
-
-        function renderHistoryChart() {
-            const svg = document.getElementById('historySvg');
-            const tooltip = document.getElementById('chartTooltip');
-            tooltip.style.display = 'none';
-
-            const key = state.activeSeries;
-            const meta = RATE_META[key];
-
-            const points = (state.history || [])
-                .map(item => {
-                    let rate = null;
-                    if (key === 'bcv-usd') rate = parseLocaleNumber(item?.rates?.bdv?.usd?.rate);
-                    if (key === 'bcv-eur') rate = parseLocaleNumber(item?.rates?.bdv?.eur?.rate);
-                    if (key === 'binance-usd') rate = parseLocaleNumber(item?.rates?.binance?.usd?.rate);
-                    const date = item.date || (item.timestamp ? item.timestamp.split('T')[0] : '');
-                    return { date, valueDate: item.value_date || date, rate };
-                })
-                .filter(p => p.date && Number.isFinite(p.rate) && p.rate > 0)
-                .slice(-14);
-
-            if (points.length === 0) {
-                svg.innerHTML = `<text x="300" y="110" text-anchor="middle" fill="#94A3B8" font-size="14">Sin datos históricos disponibles para esta serie</text>`;
-                document.getElementById('statMin').textContent = '--';
-                document.getElementById('statMax').textContent = '--';
-                document.getElementById('statDelta').textContent = '--';
-                return;
-            }
-
-            const values = points.map(p => p.rate);
-            const minVal = Math.min(...values);
-            const maxVal = Math.max(...values);
-            const firstVal = values[0];
-            const lastVal = values[values.length - 1];
-            const deltaPct = firstVal > 0 ? ((lastVal - firstVal) / firstVal) * 100 : 0;
-
-            document.getElementById('statMin').textContent = `${formatBs(minVal)} Bs`;
-            document.getElementById('statMax').textContent = `${formatBs(maxVal)} Bs`;
-            const deltaEl = document.getElementById('statDelta');
-            deltaEl.textContent = `${deltaPct >= 0 ? '+' : ''}${deltaPct.toFixed(2)}%`;
-            deltaEl.style.color = deltaPct >= 0 ? 'var(--mint)' : 'var(--danger)';
-            document.getElementById('chartRangeSubtitle').textContent = `Últimos ${points.length} registros (${points[0].date} → ${points[points.length - 1].date})`;
-
-            const W = 600, H = 220;
-            const padL = 52, padR = 16, padT = 18, padB = 30;
-            const plotW = W - padL - padR;
-            const plotH = H - padT - padB;
-            const span = (maxVal - minVal) || (maxVal * 0.02) || 1;
-            const yMin = minVal - span * 0.12;
-            const yMax = maxVal + span * 0.12;
-
-            const coords = points.map((p, idx) => {
-                const x = points.length === 1 ? padL + plotW / 2 : padL + (idx / (points.length - 1)) * plotW;
-                const y = padT + (1 - (p.rate - yMin) / (yMax - yMin)) * plotH;
-                return { ...p, x, y };
-            });
-
-            const gridLines = [0, 0.5, 1].map(t => {
-                const y = padT + t * plotH;
-                const val = yMax - t * (yMax - yMin);
-                return `
-                    <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="4 4" />
-                    <text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#94A3B8" font-size="10">${formatBs(val, 1)}</text>
-                `;
-            }).join('');
-
-            const linePath = coords.map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(' ');
-            const areaPath = coords.length > 1
-                ? `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${padT + plotH} L ${coords[0].x.toFixed(1)} ${padT + plotH} Z`
-                : '';
-
-            const labelStep = Math.max(1, Math.ceil(coords.length / 5));
-            const xLabels = coords.map((c, i) => {
-                if (i !== 0 && i !== coords.length - 1 && i % labelStep !== 0) return '';
-                const shortDate = c.date.slice(5);
-                return `<text x="${c.x.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#94A3B8" font-size="10">${shortDate}</text>`;
-            }).join('');
-
-            const dots = coords.map((c, i) => `
-                <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.5" fill="${meta.color}" stroke="#05070B" stroke-width="2"
-                    style="cursor:pointer;"
-                    onmouseenter="showChartTip(${i})"
-                    onclick="showChartTip(${i})" />
-            `).join('');
-
-            window.__chartCoords = coords;
-            window.__chartColor = meta.color;
-
-            svg.innerHTML = `
-                <defs>
-                    <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stop-color="${meta.color}" stop-opacity="0.35"/>
-                        <stop offset="100%" stop-color="${meta.color}" stop-opacity="0.0"/>
-                    </linearGradient>
-                </defs>
-                ${gridLines}
-                ${areaPath ? `<path d="${areaPath}" fill="url(#areaGrad)" />` : ''}
-                ${coords.length > 1 ? `<path d="${linePath}" fill="none" stroke="${meta.color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />` : ''}
-                ${xLabels}
-                ${dots}
-            `;
-        }
-
-        window.showChartTip = function(index) {
-            const c = window.__chartCoords?.[index];
-            if (!c) return;
-            const tip = document.getElementById('chartTooltip');
-            tip.style.display = 'block';
-            tip.innerHTML = `
-                <div style="color: var(--secondary); font-size: 0.7rem;">${c.valueDate}</div>
-                <div style="color: ${window.__chartColor}; font-weight: 800; font-size: 0.92rem;">${formatBs(c.rate, 4)} Bs</div>
-            `;
-        };
-
-        async function fetchRates(manual = false) {
-            const btn = document.getElementById('refreshBtn');
-            const icon = document.getElementById('refreshIcon');
-            if (manual) {
-                btn.disabled = true;
-                icon.classList.add('fa-spin');
-                if (window.trackEvent) window.trackEvent('manual_refresh');
-            }
-
+        async function fetchDollarRate() {
             try {
-                const url = manual ? '/api/rates?refresh=1' : '/api/rates';
-                const response = await fetch(url);
+                const response = await fetch('/api/rates');
                 const data = await response.json();
-                state.raw = data;
+                const usdRate = parseLocaleNumber(data?.rates?.bdv?.usd?.rate);
 
-                state.rates['bcv-usd'] = parseLocaleNumber(data?.rates?.bdv?.usd?.rate);
-                state.rates['bcv-eur'] = parseLocaleNumber(data?.rates?.bdv?.eur?.rate);
-                state.rates['binance-usd'] = parseLocaleNumber(data?.rates?.binance?.usd?.rate);
+                if (Number.isFinite(usdRate) && usdRate > 0) {
+                    currentDollarFormatted = formatBs(usdRate, 2);
+                    document.getElementById('bcvUsdValue').textContent = currentDollarFormatted;
+                    document.getElementById('copyBtn').style.display = 'inline-flex';
+                }
 
-                const isStale = Boolean(data?.meta?.bcvStale || data?.meta?.binanceStale);
+                const isStale = Boolean(data?.meta?.bcvStale);
                 document.getElementById('statusDot').classList.toggle('stale', isStale);
                 document.getElementById('statusText').textContent = isStale ? 'Respaldo' : 'En vivo';
 
                 const valueDate = data?.rates?.bdv?.value_date;
-                if (valueDate) {
-                    document.getElementById('valueDatePill').style.display = 'inline-flex';
-                    document.getElementById('valueDateText').textContent = `Fecha Valor: ${valueDate}`;
-                }
+                document.getElementById('valueDateText').textContent = valueDate
+                    ? `Fecha Valor: ${valueDate}`
+                    : 'Tasa Oficial BCV';
 
                 const ts = data?.rates?.bdv?.last_updated || data?.timestamp;
                 if (ts) {
                     const timeStr = new Date(ts).toLocaleTimeString('es-VE', { timeZone: 'America/Caracas' });
-                    document.getElementById('footer-text').innerHTML = `<i class="fas fa-check-circle" style="color: var(--mint);"></i> Última sincronización: ${timeStr}`;
+                    document.getElementById('footer-text').innerHTML = `<i class="fas fa-check-circle" style="color: var(--mint);"></i> Última actualización: ${timeStr}`;
                 }
-
-                renderRateCards();
-                updateConversion();
-            } catch (err) {
+            } catch {
                 document.getElementById('statusDot').classList.add('stale');
                 document.getElementById('statusText').textContent = 'Sin conexión';
-                document.getElementById('footer-text').innerHTML = `<i class="fas fa-exclamation-triangle" style="color: var(--danger);"></i> Error cargando tasas`;
-            } finally {
-                if (manual) {
-                    btn.disabled = false;
-                    icon.classList.remove('fa-spin');
-                }
-            }
-        }
-
-        async function fetchHistory() {
-            try {
-                const res = await fetch('/api/history');
-                const data = await res.json();
-                state.history = Array.isArray(data) ? data : [];
-                renderHistoryChart();
-            } catch (e) {
-                console.warn('Error loading history:', e);
+                document.getElementById('valueDateText').textContent = 'Descarga la app para ver las tasas offline';
+                document.getElementById('footer-text').innerHTML = `<i class="fas fa-exclamation-triangle" style="color: var(--danger);"></i> Error consultando la tasa`;
             }
         }
 
@@ -1404,9 +639,9 @@
                 const count = typeof data.total_downloads === 'number'
                     ? data.total_downloads
                     : data.apk_downloads;
-                if (typeof count === 'number') {
-                    document.getElementById('downloadCounterText').textContent =
-                        `${count.toLocaleString('es-VE')} descargas · Alertas push y modo offline`;
+                if (typeof count === 'number' && count > 0) {
+                    document.getElementById('downloadCounterText').innerHTML =
+                        `<i class="fas fa-fire" style="color: var(--mint);"></i> <span><strong>${count.toLocaleString('es-VE')}</strong> descargas · App Android oficial</span>`;
                 }
             } catch {}
         }
@@ -1438,12 +673,10 @@
         }
 
         updateHeaderDate();
-        renderPresets();
-        fetchRates();
-        fetchHistory();
+        fetchDollarRate();
         fetchDownloadStats();
         trackWebVisit();
-        setInterval(() => fetchRates(false), 60000);
+        setInterval(fetchDollarRate, 60000);
     </script>
 
     <!-- Firebase Analytics (Web) -->
