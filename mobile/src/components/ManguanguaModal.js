@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
     Modal,
     View,
@@ -13,6 +13,7 @@ import {
     StatusBar,
     Vibration,
     Share,
+    AppState,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as WebBrowser from 'expo-web-browser';
@@ -74,6 +75,8 @@ const ManguanguaModal = ({
     const fullHeightRef = useRef(0);
     const [layoutHeight, setLayoutHeight] = useState(0);
     const listRef = useRef(null);
+    const pendingScanRef = useRef(null);
+    const checkingScanRef = useRef(false);
 
     const surface = activeColors?.surface || '#131722';
     const surfaceAlt = activeColors?.surfaceAlt || '#1B2030';
@@ -264,6 +267,93 @@ const ManguanguaModal = ({
         } catch {}
     };
 
+    const checkNewScannedDebts = useCallback(async () => {
+        const pending = pendingScanRef.current;
+        if (!pending || checkingScanRef.current) return;
+        if (Date.now() - pending.startedAt > 10 * 60 * 1000) {
+            pendingScanRef.current = null;
+            return;
+        }
+        checkingScanRef.current = true;
+        try {
+            const postRes = await axios.get(`${FINANCE_API_URL}/debts`, {
+                headers: { Authorization: `Bearer ${pending.token}` },
+                timeout: 8000,
+            });
+            const postDebts = Array.isArray(postRes.data?.debts) ? postRes.data.debts : [];
+            const added = postDebts.filter((d) => d && !pending.beforeIds.has(d.id));
+
+            if (added.length > 0) {
+                pendingScanRef.current = null;
+                const bcvUsd = parseFloat(rates?.bdv?.usd?.rate) || 0;
+                const binanceUsd = parseFloat(rates?.binance?.usd?.rate) || 0;
+                const todayStr = new Date().toISOString().split('T')[0];
+
+                const totalPendingUsd = postDebts
+                    .filter((d) => d && !d.completed)
+                    .reduce((acc, d) => {
+                        const insts = Array.isArray(d.installments) ? d.installments : [];
+                        const instSum = insts.reduce((s, i) => s + (i.paid ? 0 : Number(i.amount) || 0), 0);
+                        return acc + instSum + (Number(d.lateFeeUsd) || 0);
+                    }, 0);
+
+                const detailLines = added.map((d) => {
+                    const insts = Array.isArray(d.installments) ? d.installments : [];
+                    const nextDate = insts.find((i) => !i.paid && i.dueDate)?.dueDate;
+                    const mora = Number(d.lateFeeUsd || 0);
+                    const hasOverdue = Boolean(d.hasOverdue) || mora > 0 || insts.some((i) => !i.paid && (i.overdue || (i.dueDate && i.dueDate < todayStr)));
+                    const descTag = d.description && d.description !== d.provider ? ` (${d.description})` : '';
+                    const moraTag = mora > 0 ? ` + $${formatNumber(mora)} mora` : '';
+                    const statusTag = hasOverdue
+                        ? (nextDate ? ` · ⚠️ Vencida (${nextDate})` : ' · ⚠️ Con retraso')
+                        : (nextDate ? ` · próx. ${nextDate} 🔔` : ' · sin fecha');
+                    return `• ${d.provider}${descTag}: $${formatNumber(d.totalAmount)} USD${moraTag} (${d.installmentsCount || 1} cuota${(d.installmentsCount || 1) === 1 ? '' : 's'}${statusTag})`;
+                });
+
+                const lines = [
+                    added.length === 1
+                        ? '📸 He agregado tu deuda a través de tu captura (imagen destruida):'
+                        : `📸 He agregado ${added.length} deudas a través de tus capturas (imágenes destruidas):`,
+                    ...detailLines,
+                    '',
+                    `Total acumulado: $${formatNumber(totalPendingUsd)} USD`,
+                ];
+                if (bcvUsd > 0) lines.push(`• A tasa BCV: ${formatNumber(totalPendingUsd * bcvUsd)} Bs`);
+                if (binanceUsd > 0) lines.push(`• A Binance P2P: ${formatNumber(totalPendingUsd * binanceUsd)} Bs`);
+
+                const confirmMsg = {
+                    id: `b_${Date.now()}`,
+                    from: 'bot',
+                    text: lines.join('\n'),
+                    action: { label: 'Ver mis Finanzas', tab: 'finance' },
+                    ts: Date.now(),
+                };
+
+                setMessages((prev) => {
+                    const nextMsgs = [...prev, confirmMsg];
+                    persistChat(nextMsgs, memory);
+                    return nextMsgs;
+                });
+                triggerReplyFeedback();
+                setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 140);
+            }
+        } catch {}
+        finally {
+            checkingScanRef.current = false;
+        }
+    }, [rates, memory]);
+
+    // En Android, openBrowserAsync resuelve al abrir Chrome Custom Tab; detectamos el regreso con AppState 'active'
+    useEffect(() => {
+        if (!visible) return;
+        const sub = AppState.addEventListener('change', (state) => {
+            if (state === 'active' && pendingScanRef.current) {
+                setTimeout(() => checkNewScannedDebts(), 450);
+            }
+        });
+        return () => sub.remove();
+    }, [visible, checkNewScannedDebts]);
+
     const handleScanScreenshot = async () => {
         Keyboard.dismiss();
         try {
@@ -278,9 +368,11 @@ const ManguanguaModal = ({
                     action: { label: 'Iniciar sesión en Finanzas', tab: 'finance' },
                     ts: Date.now(),
                 };
-                const nextMsgs = [...messages, gateMsg];
-                setMessages(nextMsgs);
-                persistChat(nextMsgs, memory);
+                setMessages((prev) => {
+                    const nextMsgs = [...prev, gateMsg];
+                    persistChat(nextMsgs, memory);
+                    return nextMsgs;
+                });
                 triggerReplyFeedback();
                 setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
                 return;
@@ -297,6 +389,12 @@ const ManguanguaModal = ({
                 beforeIds = new Set(preDebts.map((d) => d.id));
             } catch {}
 
+            pendingScanRef.current = {
+                token: session.token,
+                beforeIds,
+                startedAt: Date.now(),
+            };
+
             await WebBrowser.openBrowserAsync(
                 `${SCAN_DEBT_URL}#token=${encodeURIComponent(session.token)}`,
                 {
@@ -306,51 +404,8 @@ const ManguanguaModal = ({
                 }
             );
 
-            // Al volver del escaner, verificar si se agregaron nuevas deudas
-            try {
-                const postRes = await axios.get(`${FINANCE_API_URL}/debts`, {
-                    headers: { Authorization: `Bearer ${session.token}` },
-                    timeout: 6000,
-                });
-                const postDebts = Array.isArray(postRes.data?.debts) ? postRes.data.debts : [];
-                const added = postDebts.filter((d) => d && !beforeIds.has(d.id));
-
-                if (added.length > 0) {
-                    const bcvUsd = parseFloat(rates?.bdv?.usd?.rate) || 0;
-                    const binanceUsd = parseFloat(rates?.binance?.usd?.rate) || 0;
-                    const totalPendingUsd = postDebts
-                        .filter((d) => d && !d.completed)
-                        .reduce((acc, d) => {
-                            const insts = Array.isArray(d.installments) ? d.installments : [];
-                            return acc + insts.reduce((s, i) => s + (i.paid ? 0 : Number(i.amount) || 0), 0);
-                        }, 0);
-
-                    const lines = [
-                        `📸 ¡Captura procesada y destruida! Agregué ${added.length} deuda(s) a tus Finanzas:`,
-                        ...added.map((d) => {
-                            const nextDate = (d.installments || []).find((i) => i.dueDate)?.dueDate;
-                            return `• ${d.provider}: $${formatNumber(d.totalAmount)} USD (${d.installmentsCount || 1} cuota${(d.installmentsCount || 1) === 1 ? '' : 's'}${nextDate ? ` · próx. ${nextDate} 🔔` : ' · sin fecha'})`;
-                        }),
-                        '',
-                        `Total acumulado: $${formatNumber(totalPendingUsd)} USD`,
-                    ];
-                    if (bcvUsd > 0) lines.push(`• A tasa BCV: ${formatNumber(totalPendingUsd * bcvUsd)} Bs`);
-                    if (binanceUsd > 0) lines.push(`• A Binance P2P: ${formatNumber(totalPendingUsd * binanceUsd)} Bs`);
-
-                    const confirmMsg = {
-                        id: `b_${Date.now()}`,
-                        from: 'bot',
-                        text: lines.join('\n'),
-                        action: { label: 'Ver mis Finanzas', tab: 'finance' },
-                        ts: Date.now(),
-                    };
-                    const nextMsgs = [...messages, confirmMsg];
-                    setMessages(nextMsgs);
-                    persistChat(nextMsgs, memory);
-                    triggerReplyFeedback();
-                    setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 120);
-                }
-            } catch {}
+            // Verificacion inmediata (iOS o si el usuario volvio rapido)
+            await checkNewScannedDebts();
         } catch (err) {
             console.log('Scan screenshot flow error:', err?.message);
         }
