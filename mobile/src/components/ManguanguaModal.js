@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
     Modal,
     View,
@@ -13,6 +13,8 @@ import {
     StatusBar,
     Vibration,
     Share,
+    Animated,
+    Easing,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,6 +22,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { askManguanguaSmart } from '../utils/manguanguaEngine';
 
 const MANGUANGUA_AVATAR = require('../../assets/manguangua-avatar.png');
+const MANGUANGUA_DANCER = require('../../assets/manguangua-dancer.png');
 const CHAT_STORAGE_KEY = 'manguangua_chat_history_v1';
 const SOUND_PREF_KEY = 'manguangua_sound_enabled_v1';
 const HISTORY_TTL_MS = 24 * 60 * 60 * 1000; // 24 horas por dispositivo
@@ -62,6 +65,104 @@ const ManguanguaModal = ({
     const [memory, setMemory] = useState({});
     const [soundEnabled, setSoundEnabled] = useState(true);
     const [hydrated, setHydrated] = useState(false);
+
+    // Avatar transparente de Manguangua bailando al invocarlo
+    const [isDancing, setIsDancing] = useState(false);
+    const danceOpacity = useRef(new Animated.Value(0)).current;
+    const danceEntrance = useRef(new Animated.Value(0)).current;
+    const danceBeat = useRef(new Animated.Value(0)).current;
+    const noteFloat = useRef(new Animated.Value(0)).current;
+    const danceLoopRef = useRef(null);
+    const noteLoopRef = useRef(null);
+    const danceTimerRef = useRef(null);
+
+    const stopDance = useCallback(() => {
+        if (danceTimerRef.current) {
+            clearTimeout(danceTimerRef.current);
+            danceTimerRef.current = null;
+        }
+        Animated.parallel([
+            Animated.timing(danceOpacity, {
+                toValue: 0,
+                duration: 260,
+                useNativeDriver: true,
+            }),
+            Animated.timing(danceEntrance, {
+                toValue: 0,
+                duration: 260,
+                useNativeDriver: true,
+            }),
+        ]).start(() => {
+            try { danceLoopRef.current?.stop(); } catch {}
+            try { noteLoopRef.current?.stop(); } catch {}
+            setIsDancing(false);
+        });
+    }, [danceOpacity, danceEntrance]);
+
+    const triggerDance = useCallback((durationMs = 3600) => {
+        if (danceTimerRef.current) {
+            clearTimeout(danceTimerRef.current);
+            danceTimerRef.current = null;
+        }
+        setIsDancing(true);
+        danceOpacity.setValue(0);
+        danceEntrance.setValue(0);
+        danceBeat.setValue(0);
+        noteFloat.setValue(0);
+
+        Animated.parallel([
+            Animated.timing(danceOpacity, {
+                toValue: 1,
+                duration: 220,
+                useNativeDriver: true,
+            }),
+            Animated.spring(danceEntrance, {
+                toValue: 1,
+                friction: 6,
+                tension: 90,
+                useNativeDriver: true,
+            }),
+        ]).start();
+
+        try { danceLoopRef.current?.stop(); } catch {}
+        danceLoopRef.current = Animated.loop(
+            Animated.sequence([
+                Animated.timing(danceBeat, { toValue: 1, duration: 220, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+                Animated.timing(danceBeat, { toValue: -1, duration: 220, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+                Animated.timing(danceBeat, { toValue: 0.85, duration: 200, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+                Animated.timing(danceBeat, { toValue: -0.85, duration: 200, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+            ])
+        );
+        danceLoopRef.current.start();
+
+        try { noteLoopRef.current?.stop(); } catch {}
+        noteLoopRef.current = Animated.loop(
+            Animated.sequence([
+                Animated.timing(noteFloat, { toValue: 1, duration: 900, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+                Animated.timing(noteFloat, { toValue: 0, duration: 0, useNativeDriver: true }),
+            ])
+        );
+        noteLoopRef.current.start();
+
+        danceTimerRef.current = setTimeout(() => {
+            stopDance();
+        }, durationMs);
+    }, [danceOpacity, danceEntrance, danceBeat, noteFloat, stopDance]);
+
+    // Cada vez que invocan a Manguangua, entra bailando!
+    useEffect(() => {
+        if (visible) {
+            triggerDance(3800);
+        } else {
+            if (danceTimerRef.current) clearTimeout(danceTimerRef.current);
+            try { danceLoopRef.current?.stop(); } catch {}
+            try { noteLoopRef.current?.stop(); } catch {}
+            setIsDancing(false);
+        }
+        return () => {
+            if (danceTimerRef.current) clearTimeout(danceTimerRef.current);
+        };
+    }, [visible, triggerDance]);
 
     // Manejo exacto del teclado en Android e iOS sin recortes ni espacios dobles
     const [keyboardHeight, setKeyboardHeight] = useState(0);
@@ -234,6 +335,7 @@ const ManguanguaModal = ({
         setIsTyping(false);
         persistChat(afterBot, nextMemory);
         triggerReplyFeedback();
+        triggerDance(2400);
         setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
     };
 
@@ -287,10 +389,14 @@ const ManguanguaModal = ({
                             <Ionicons name="arrow-back" size={22} color={textMain} />
                         </TouchableOpacity>
 
-                        <View style={styles.avatarWrap}>
+                        <TouchableOpacity
+                            activeOpacity={0.8}
+                            onPress={() => triggerDance(3600)}
+                            style={styles.avatarWrap}
+                        >
                             <Image source={MANGUANGUA_AVATAR} style={[styles.avatarImg, { borderColor: accent }]} />
                             <View style={[styles.onlineDot, { borderColor: surface }]} />
-                        </View>
+                        </TouchableOpacity>
 
                         <View style={{ flex: 1 }}>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -402,6 +508,124 @@ const ManguanguaModal = ({
                             );
                         }}
                     />
+
+                    {/* Avatar transparente de Manguangua bailando al invocarlo */}
+                    {isDancing && (
+                        <View
+                            pointerEvents="box-none"
+                            style={[styles.dancerOverlay, { bottom: keyboardHeight > 0 ? 74 : 82 }]}
+                        >
+                            <TouchableOpacity activeOpacity={0.9} onPress={stopDance}>
+                                <Animated.View
+                                    style={[
+                                        styles.dancerStage,
+                                        {
+                                            opacity: danceOpacity,
+                                            transform: [
+                                                {
+                                                    translateY: danceEntrance.interpolate({
+                                                        inputRange: [0, 1],
+                                                        outputRange: [44, 0],
+                                                    }),
+                                                },
+                                                {
+                                                    scale: danceEntrance.interpolate({
+                                                        inputRange: [0, 1],
+                                                        outputRange: [0.45, 1],
+                                                    }),
+                                                },
+                                            ],
+                                        },
+                                    ]}
+                                >
+                                    <Animated.Text
+                                        style={[
+                                            styles.musicNoteLeft,
+                                            {
+                                                opacity: noteFloat.interpolate({
+                                                    inputRange: [0, 0.2, 0.85, 1],
+                                                    outputRange: [0, 1, 0.9, 0],
+                                                }),
+                                                transform: [
+                                                    {
+                                                        translateY: noteFloat.interpolate({
+                                                            inputRange: [0, 1],
+                                                            outputRange: [8, -24],
+                                                        }),
+                                                    },
+                                                ],
+                                            },
+                                        ]}
+                                    >
+                                        🎵
+                                    </Animated.Text>
+                                    <Animated.Text
+                                        style={[
+                                            styles.musicNoteRight,
+                                            {
+                                                opacity: noteFloat.interpolate({
+                                                    inputRange: [0, 0.3, 0.9, 1],
+                                                    outputRange: [0, 1, 0.85, 0],
+                                                }),
+                                                transform: [
+                                                    {
+                                                        translateY: noteFloat.interpolate({
+                                                            inputRange: [0, 1],
+                                                            outputRange: [12, -28],
+                                                        }),
+                                                    },
+                                                ],
+                                            },
+                                        ]}
+                                    >
+                                        ✨
+                                    </Animated.Text>
+
+                                    <Animated.Image
+                                        source={MANGUANGUA_DANCER}
+                                        resizeMode="contain"
+                                        style={[
+                                            styles.dancerImg,
+                                            {
+                                                transform: [
+                                                    {
+                                                        translateX: danceBeat.interpolate({
+                                                            inputRange: [-1, 0, 1],
+                                                            outputRange: [-7, 0, 7],
+                                                        }),
+                                                    },
+                                                    {
+                                                        translateY: danceBeat.interpolate({
+                                                            inputRange: [-1, 0, 1],
+                                                            outputRange: [-9, 2, -9],
+                                                        }),
+                                                    },
+                                                    {
+                                                        rotate: danceBeat.interpolate({
+                                                            inputRange: [-1, 0, 1],
+                                                            outputRange: ['-9deg', '0deg', '9deg'],
+                                                        }),
+                                                    },
+                                                    {
+                                                        scaleX: danceBeat.interpolate({
+                                                            inputRange: [-1, 0, 1],
+                                                            outputRange: [0.96, 1.04, 0.96],
+                                                        }),
+                                                    },
+                                                    {
+                                                        scaleY: danceBeat.interpolate({
+                                                            inputRange: [-1, 0, 1],
+                                                            outputRange: [1.05, 0.96, 1.05],
+                                                        }),
+                                                    },
+                                                ],
+                                            },
+                                        ]}
+                                    />
+                                </Animated.View>
+                            </TouchableOpacity>
+                        </View>
+                    )}
 
                     {/* Barra de escritura limpia, sin accesos directos encima */}
                     <View style={[styles.composer, { backgroundColor: surface, borderTopColor: border }]}>
@@ -626,6 +850,35 @@ const styles = StyleSheet.create({
         borderRadius: 22,
         alignItems: 'center',
         justifyContent: 'center',
+    },
+    dancerOverlay: {
+        position: 'absolute',
+        right: 10,
+        zIndex: 40,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    dancerStage: {
+        position: 'relative',
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingTop: 14,
+    },
+    dancerImg: {
+        width: 104,
+        height: 205,
+    },
+    musicNoteLeft: {
+        position: 'absolute',
+        top: 6,
+        left: 2,
+        fontSize: 18,
+    },
+    musicNoteRight: {
+        position: 'absolute',
+        top: 0,
+        right: 4,
+        fontSize: 18,
     },
 });
 
