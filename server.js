@@ -39,7 +39,7 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '10mb' }));
 
 // Mount Routes (Tasas)
 app.get('/api/version', (req, res) => res.json({ version: '1.3', timestamp: new Date().toISOString() }));
@@ -249,6 +249,10 @@ app.post('/api/admin/send-push', async (req, res) => {
 
 app.get(['/stats', '/admin'], (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'stats.html'));
+});
+
+app.get('/scan-debt', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'scan-debt.html'));
 });
 
 app.use(express.static('public'));

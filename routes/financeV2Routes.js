@@ -1,4 +1,5 @@
 const express = require('express');
+const axios = require('axios');
 const router = express.Router();
 const {
     registerFinanceUser,
@@ -98,6 +99,153 @@ router.patch('/debts/:debtId/schedule', requireFinanceAuth, async (req, res) => 
     } catch (err) {
         console.error('Error in PATCH /api/finance-v2/debts/:id/schedule:', err);
         res.status(500).json({ ok: false, error: 'Error actualizando fechas de cuotas.' });
+    }
+});
+
+/**
+ * POST /api/finance-v2/scan-screenshot
+ * Analiza una captura de pantalla (Cashea, Krece, Ubii, Shein, tarjetas, notas)
+ * STRICTAMENTE en memoria RAM usando Gemini 2.5 Flash Vision.
+ * Nunca guarda la imagen en disco ni en Firebase: se destruye inmediatamente al terminar.
+ */
+router.post('/scan-screenshot', requireFinanceAuth, async (req, res) => {
+    let imageBase64 = String(req.body?.imageBase64 || '').trim();
+    const mimeType = String(req.body?.mimeType || 'image/jpeg').trim();
+
+    try {
+        if (!imageBase64) {
+            return res.status(400).json({ ok: false, error: 'No se recibió ninguna imagen.' });
+        }
+
+        // Quitar prefijo data:image/...;base64, si viene incluido
+        if (imageBase64.includes(',')) {
+            imageBase64 = imageBase64.split(',')[1];
+        }
+
+        const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+        if (!apiKey) {
+            return res.status(503).json({
+                ok: false,
+                error: 'Falta configurar GEMINI_API_KEY en Render para activar el escáner visual de capturas.'
+            });
+        }
+
+        const todayIso = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'America/Caracas',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+        }).format(new Date());
+
+        const prompt = [
+            `Eres Manguangua, experto en finanzas venezolanas. Hoy es ${todayIso}.`,
+            'Analiza esta captura de pantalla (puede ser Cashea, Krece, Ubii, Shein, tarjeta de crédito, banco, factura o lista de deudas).',
+            'Extrae TODAS las deudas o cuotas pendientes que aparezcan en la imagen.',
+            'Devuelve EXCLUSIVAMENTE un JSON válido sin texto extra ni bloques markdown, con esta estructura exacta:',
+            '{"debts":[{"provider":"Nombre del comercio o app (ej. Cashea, Krece, Ubii, Shein, Banesco, etc.)","description":"Breve descripción opcional","totalAmount":26.50,"installmentsCount":3,"intervalDays":14,"firstDueDate":"YYYY-MM-DD o null"}]}',
+            'Reglas:',
+            '- totalAmount debe ser el monto pendiente TOTAL en USD (número positivo). Si el monto está en cuotas (ej. 3 cuotas de $10), totalAmount es 30 y installmentsCount es 3.',
+            '- Si no se ven cuotas, usa installmentsCount: 1.',
+            '- Si no se ve ninguna fecha de vencimiento clara en la captura, pon firstDueDate: null (NO inventes fechas).',
+            '- Si se ve una fecha de próxima cuota (ej. 28 Dic o 28/12), conviértela a formato YYYY-MM-DD usando el año actual o el próximo si ya pasó.',
+            '- Si la imagen NO contiene ninguna deuda o monto pendiente reconocible, devuelve {"debts":[]}.'
+        ].join('\n');
+
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const aiRes = await axios.post(
+            endpoint,
+            {
+                contents: [
+                    {
+                        role: 'user',
+                        parts: [
+                            { text: prompt },
+                            {
+                                inline_data: {
+                                    mime_type: /^image\/(jpeg|jpg|png|webp)$/i.test(mimeType) ? mimeType : 'image/jpeg',
+                                    data: imageBase64
+                                }
+                            }
+                        ]
+                    }
+                ],
+                generationConfig: {
+                    temperature: 0.1,
+                    responseMimeType: 'application/json',
+                    maxOutputTokens: 700
+                }
+            },
+            { timeout: 22000 }
+        );
+
+        // Destruir referencia de imagen en memoria inmediatamente tras recibir respuesta
+        imageBase64 = null;
+        if (req.body) req.body.imageBase64 = null;
+
+        const rawText = aiRes.data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+        const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+        const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : rawText);
+        const rawDebts = Array.isArray(parsed?.debts) ? parsed.debts : [];
+
+        if (rawDebts.length === 0) {
+            return res.status(422).json({
+                ok: false,
+                destroyed: true,
+                error: 'No encontré deudas ni montos pendientes en esa captura. Intenta con una captura más nítida donde se vea el monto en USD.'
+            });
+        }
+
+        const createdDebts = [];
+        let totalAddedUsd = 0;
+
+        for (const item of rawDebts.slice(0, 12)) {
+            const amt = parseFloat(String(item?.totalAmount ?? '0').replace(',', '.'));
+            if (!Number.isFinite(amt) || amt <= 0) continue;
+
+            const hasValidDate = Boolean(item?.firstDueDate && /^\d{4}-\d{2}-\d{2}$/.test(String(item.firstDueDate)));
+            const result = await createDebt(req.financeUser.uid, {
+                provider: String(item?.provider || 'Otro').trim().slice(0, 32),
+                description: String(item?.description || item?.provider || 'Deuda').trim().slice(0, 80),
+                totalAmount: amt,
+                installmentsCount: Math.min(Math.max(parseInt(item?.installmentsCount || '1', 10) || 1, 1), 36),
+                intervalDays: Math.min(Math.max(parseInt(item?.intervalDays || '14', 10) || 14, 1), 60),
+                firstDueDate: hasValidDate ? String(item.firstDueDate) : null,
+                noDueDate: !hasValidDate
+            });
+
+            if (result.ok && result.debt) {
+                createdDebts.push(result.debt);
+                totalAddedUsd += Number(result.debt.totalAmount) || 0;
+            }
+        }
+
+        if (createdDebts.length === 0) {
+            return res.status(422).json({
+                ok: false,
+                destroyed: true,
+                error: 'No se pudieron registrar montos válidos desde la captura.'
+            });
+        }
+
+        const allDebts = await listUserDebts(req.financeUser.uid);
+        return res.status(201).json({
+            ok: true,
+            destroyed: true,
+            createdDebts,
+            totalAddedUsd: Number(totalAddedUsd.toFixed(2)),
+            allDebts
+        });
+    } catch (err) {
+        console.error('Error in POST /api/finance-v2/scan-screenshot:', err.response?.data || err.message);
+        return res.status(500).json({
+            ok: false,
+            destroyed: true,
+            error: 'No se pudo analizar la captura en este momento. Intenta de nuevo.'
+        });
+    } finally {
+        // Garantizar destruccion total de la captura en memoria
+        imageBase64 = null;
+        if (req.body) req.body.imageBase64 = null;
     }
 });
 

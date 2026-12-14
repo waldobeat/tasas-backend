@@ -17,12 +17,18 @@ import {
     Easing,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as WebBrowser from 'expo-web-browser';
+import axios from 'axios';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { askManguanguaSmart } from '../utils/manguanguaEngine';
+import { formatNumber } from '../utils/helpers';
 
 const MANGUANGUA_AVATAR = require('../../assets/manguangua-avatar.png');
 const MANGUANGUA_DANCER = require('../../assets/manguangua-dancer.png');
+const FINANCE_SESSION_KEY = 'latasa_finance_session_v1';
+const FINANCE_API_URL = 'https://tasas-backend.onrender.com/api/finance-v2';
+const SCAN_DEBT_URL = 'https://tasas-backend.onrender.com/scan-debt';
 const CHAT_STORAGE_KEY = 'manguangua_chat_history_v1';
 const SOUND_PREF_KEY = 'manguangua_sound_enabled_v1';
 const HISTORY_TTL_MS = 24 * 60 * 60 * 1000; // 24 horas por dispositivo
@@ -360,6 +366,99 @@ const ManguanguaModal = ({
         } catch {}
     };
 
+    const handleScanScreenshot = async () => {
+        Keyboard.dismiss();
+        try {
+            const rawSession = await AsyncStorage.getItem(FINANCE_SESSION_KEY);
+            const session = rawSession ? JSON.parse(rawSession) : null;
+
+            if (!session?.token || !session?.user) {
+                const gateMsg = {
+                    id: `b_${Date.now()}`,
+                    from: 'bot',
+                    text: 'Para subir una captura de pantalla y que yo agregue tus deudas automáticamente, primero debes iniciar sesión o registrarte en Finanzas:',
+                    action: { label: 'Iniciar sesión en Finanzas', tab: 'finance' },
+                    ts: Date.now(),
+                };
+                const nextMsgs = [...messages, gateMsg];
+                setMessages(nextMsgs);
+                persistChat(nextMsgs, memory);
+                triggerReplyFeedback();
+                setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
+                return;
+            }
+
+            // Guardar IDs actuales antes de abrir el escaner
+            let beforeIds = new Set();
+            try {
+                const preRes = await axios.get(`${FINANCE_API_URL}/debts`, {
+                    headers: { Authorization: `Bearer ${session.token}` },
+                    timeout: 6000,
+                });
+                const preDebts = Array.isArray(preRes.data?.debts) ? preRes.data.debts : [];
+                beforeIds = new Set(preDebts.map((d) => d.id));
+            } catch {}
+
+            await WebBrowser.openBrowserAsync(
+                `${SCAN_DEBT_URL}#token=${encodeURIComponent(session.token)}`,
+                {
+                    toolbarColor: '#090B10',
+                    controlsColor: accent,
+                    showTitle: true,
+                }
+            );
+
+            // Al volver del escaner, verificar si se agregaron nuevas deudas
+            try {
+                const postRes = await axios.get(`${FINANCE_API_URL}/debts`, {
+                    headers: { Authorization: `Bearer ${session.token}` },
+                    timeout: 6000,
+                });
+                const postDebts = Array.isArray(postRes.data?.debts) ? postRes.data.debts : [];
+                const added = postDebts.filter((d) => d && !beforeIds.has(d.id));
+
+                if (added.length > 0) {
+                    const bcvUsd = parseFloat(rates?.bdv?.usd?.rate) || 0;
+                    const binanceUsd = parseFloat(rates?.binance?.usd?.rate) || 0;
+                    const totalPendingUsd = postDebts
+                        .filter((d) => d && !d.completed)
+                        .reduce((acc, d) => {
+                            const insts = Array.isArray(d.installments) ? d.installments : [];
+                            return acc + insts.reduce((s, i) => s + (i.paid ? 0 : Number(i.amount) || 0), 0);
+                        }, 0);
+
+                    const lines = [
+                        `📸 ¡Captura procesada y destruida! Agregué ${added.length} deuda(s) a tus Finanzas:`,
+                        ...added.map((d) => {
+                            const nextDate = (d.installments || []).find((i) => i.dueDate)?.dueDate;
+                            return `• ${d.provider}: $${formatNumber(d.totalAmount)} USD (${d.installmentsCount || 1} cuota${(d.installmentsCount || 1) === 1 ? '' : 's'}${nextDate ? ` · próx. ${nextDate} 🔔` : ' · sin fecha'})`;
+                        }),
+                        '',
+                        `Total acumulado: $${formatNumber(totalPendingUsd)} USD`,
+                    ];
+                    if (bcvUsd > 0) lines.push(`• A tasa BCV: ${formatNumber(totalPendingUsd * bcvUsd)} Bs`);
+                    if (binanceUsd > 0) lines.push(`• A Binance P2P: ${formatNumber(totalPendingUsd * binanceUsd)} Bs`);
+
+                    const confirmMsg = {
+                        id: `b_${Date.now()}`,
+                        from: 'bot',
+                        text: lines.join('\n'),
+                        action: { label: 'Ver mis Finanzas', tab: 'finance' },
+                        ts: Date.now(),
+                    };
+                    const nextMsgs = [...messages, confirmMsg];
+                    setMessages(nextMsgs);
+                    persistChat(nextMsgs, memory);
+                    triggerReplyFeedback();
+                    triggerDance(3400);
+                    setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 120);
+                }
+            } catch {}
+        } catch (err) {
+            console.log('Scan screenshot flow error:', err?.message);
+        }
+    };
+
     return (
         <Modal
             visible={visible}
@@ -627,8 +726,17 @@ const ManguanguaModal = ({
                         </View>
                     )}
 
-                    {/* Barra de escritura limpia, sin accesos directos encima */}
+                    {/* Barra de escritura limpia + botón de escáner de captura */}
                     <View style={[styles.composer, { backgroundColor: surface, borderTopColor: border }]}>
+                        <TouchableOpacity
+                            activeOpacity={0.85}
+                            onPress={handleScanScreenshot}
+                            disabled={isTyping}
+                            accessibilityLabel="Subir captura de deudas"
+                            style={[styles.cameraBtn, { backgroundColor: surfaceAlt, borderColor: border }]}
+                        >
+                            <Ionicons name="camera-outline" size={20} color={accent} />
+                        </TouchableOpacity>
                         <TextInput
                             value={input}
                             onChangeText={setInput}
@@ -843,6 +951,14 @@ const styles = StyleSheet.create({
         paddingVertical: 10,
         fontSize: 14.5,
         lineHeight: 20,
+    },
+    cameraBtn: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        borderWidth: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     sendBtn: {
         width: 44,

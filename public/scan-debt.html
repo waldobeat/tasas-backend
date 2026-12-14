@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Manguangua · Escanear Captura de Deudas</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #090B10;
+      color: #F8FAFC;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 18px 14px 36px;
+    }
+    .wrap {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card {
+      background: #131722;
+      border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 22px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      align-self: flex-start;
+      background: rgba(56,189,248,0.14);
+      border: 1px solid rgba(56,189,248,0.35);
+      color: #38BDF8;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 5px 10px;
+      border-radius: 999px;
+    }
+    h1 {
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: -0.3px;
+    }
+    .sub {
+      font-size: 13px;
+      color: #94A3B8;
+      line-height: 1.45;
+    }
+    .privacy {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      background: rgba(34,197,94,0.10);
+      border: 1px solid rgba(34,197,94,0.30);
+      color: #86EFAC;
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .drop-btn {
+      width: 100%;
+      border: 1.5px dashed rgba(56,189,248,0.55);
+      background: rgba(56,189,248,0.08);
+      color: #F8FAFC;
+      border-radius: 18px;
+      padding: 24px 16px;
+      text-align: center;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 15px;
+    }
+    .drop-btn span {
+      font-size: 12px;
+      color: #94A3B8;
+      font-weight: 500;
+    }
+    input[type="file"] { display: none; }
+    .preview-box {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      align-items: center;
+    }
+    .preview-box img {
+      max-width: 100%;
+      max-height: 260px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.12);
+      object-fit: contain;
+    }
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 14px;
+      padding: 14px;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+      background: #38BDF8;
+      color: #090B10;
+    }
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .btn-ghost {
+      background: #1B2030;
+      color: #E2E8F0;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .status {
+      display: none;
+      border-radius: 14px;
+      padding: 13px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .status.loading {
+      display: block;
+      background: rgba(56,189,248,0.12);
+      border: 1px solid rgba(56,189,248,0.35);
+      color: #BAE6FD;
+    }
+    .status.error {
+      display: block;
+      background: rgba(239,68,68,0.12);
+      border: 1px solid rgba(239,68,68,0.35);
+      color: #FCA5A5;
+    }
+    .status.ok {
+      display: block;
+      background: rgba(34,197,94,0.12);
+      border: 1px solid rgba(34,197,94,0.35);
+      color: #BBF7D0;
+    }
+    .debt-list {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .debt-item {
+      background: rgba(9,11,16,0.65);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      color: #F8FAFC;
+    }
+    .debt-item small {
+      display: block;
+      color: #94A3B8;
+      font-size: 11px;
+      margin-top: 2px;
+    }
+    .destroyed-pill {
+      display: inline-block;
+      margin-top: 8px;
+      background: rgba(250,204,21,0.15);
+      border: 1px solid rgba(250,204,21,0.4);
+      color: #FDE047;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 9px;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="badge">📸 Manguangua · Escáner de Deudas</div>
+      <h1>Sube tu captura de pantalla</h1>
+      <p class="sub">
+        Sube un capture de <strong>Cashea, Krece, Ubii, Shein, tarjetas o notas</strong>. Manguangua detectará automáticamente el comercio, monto, cuotas y fechas.
+      </p>
+
+      <div class="privacy">
+        <span>🔒</span>
+        <div><strong>Privacidad garantizada:</strong> tu captura se analiza solo en memoria y <strong>se destruye automáticamente</strong> apenas se guardan tus deudas.</div>
+      </div>
+
+      <label class="drop-btn" for="fileInput" id="dropLabel">
+        <div style="font-size: 30px;">🖼️</div>
+        <div>Elegir captura de la galería</div>
+        <span>PNG, JPG o WEBP · Compresión automática</span>
+      </label>
+      <input type="file" id="fileInput" accept="image/*" />
+
+      <div class="preview-box" id="previewBox">
+        <img id="previewImg" alt="Vista previa" />
+        <button class="btn" id="scanBtn">Analizar y agregar deudas</button>
+        <button class="btn btn-ghost" id="changeBtn" type="button">Cambiar imagen</button>
+      </div>
+
+      <div class="status" id="statusBox"></div>
+
+      <button class="btn btn-ghost" id="backBtn" style="display:none;" type="button">
+        ✅ Listo — Cierra esta ventana (X) para volver a Manguangua
+      </button>
+    </div>
+  </div>
+
+  <script>
+    let authToken = '';
+    try {
+      const hash = window.location.hash || '';
+      const m = hash.match(/token=([^&]+)/);
+      if (m) authToken = decodeURIComponent(m[1]);
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState(null, '', '/scan-debt');
+      }
+    } catch {}
+
+    const fileInput = document.getElementById('fileInput');
+    const dropLabel = document.getElementById('dropLabel');
+    const previewBox = document.getElementById('previewBox');
+    const previewImg = document.getElementById('previewImg');
+    const scanBtn = document.getElementById('scanBtn');
+    const changeBtn = document.getElementById('changeBtn');
+    const statusBox = document.getElementById('statusBox');
+    const backBtn = document.getElementById('backBtn');
+
+    let compressedBase64 = '';
+
+    function showStatus(type, html) {
+      statusBox.className = 'status ' + type;
+      statusBox.innerHTML = html;
+    }
+
+    if (!authToken) {
+      showStatus('error', 'No se detectó tu sesión de Finanzas. Cierra esta ventana y abre el escáner desde Manguangua.');
+      dropLabel.style.display = 'none';
+    }
+
+    function compressImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Formato de imagen no soportado.'));
+          img.onload = () => {
+            const maxDim = 1280;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              const ratio = Math.min(maxDim / w, maxDim / h);
+              w = Math.round(w * ratio);
+              h = Math.round(h * ratio);
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+            resolve(dataUrl);
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    fileInput.addEventListener('change', async (ev) => {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      statusBox.className = 'status';
+      backBtn.style.display = 'none';
+      try {
+        const dataUrl = await compressImage(file);
+        compressedBase64 = dataUrl;
+        previewImg.src = dataUrl;
+        dropLabel.style.display = 'none';
+        previewBox.style.display = 'flex';
+      } catch (err) {
+        showStatus('error', err.message || 'Error procesando la captura.');
+      }
+    });
+
+    changeBtn.addEventListener('click', () => {
+      compressedBase64 = '';
+      previewImg.src = '';
+      fileInput.value = '';
+      previewBox.style.display = 'none';
+      dropLabel.style.display = 'flex';
+      statusBox.className = 'status';
+    });
+
+    scanBtn.addEventListener('click', async () => {
+      if (!compressedBase64 || !authToken) return;
+      scanBtn.disabled = true;
+      changeBtn.disabled = true;
+      showStatus('loading', '⏳ Manguangua está leyendo tu captura y sacando las cuentas...');
+
+      try {
+        const res = await fetch('/api/finance-v2/scan-screenshot', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + authToken
+          },
+          body: JSON.stringify({
+            imageBase64: compressedBase64,
+            mimeType: 'image/jpeg'
+          })
+        });
+        const data = await res.json();
+
+        // Destruir la imagen tambien en el navegador inmediatamente
+        compressedBase64 = '';
+        previewImg.src = '';
+        fileInput.value = '';
+        previewBox.style.display = 'none';
+
+        if (!res.ok || !data.ok) {
+          dropLabel.style.display = 'flex';
+          showStatus('error', (data.error || 'No se pudo procesar la captura.') + '<br><span class="destroyed-pill">🔥 Captura destruida</span>');
+          return;
+        }
+
+        const listHtml = (data.createdDebts || []).map((d) => {
+          const nextDate = (d.installments || []).find((i) => i.dueDate)?.dueDate;
+          return '<div class="debt-item"><div><strong>' + d.provider + '</strong><small>' +
+            (d.installmentsCount || 1) + ' cuota(s) · ' + (nextDate ? 'Próx. ' + nextDate + ' 🔔' : 'Sin fecha (sin aviso)') +
+            '</small></div><strong>$' + Number(d.totalAmount || 0).toFixed(2) + '</strong></div>';
+        }).join('');
+
+        showStatus(
+          'ok',
+          '<strong>✅ ¡Listo! Se agregaron ' + (data.createdDebts || []).length + ' deuda(s) ($' + Number(data.totalAddedUsd || 0).toFixed(2) + ' USD)</strong>' +
+          '<div class="debt-list">' + listHtml + '</div>' +
+          '<span class="destroyed-pill">🔥 Captura destruida automáticamente</span>'
+        );
+        backBtn.style.display = 'block';
+        dropLabel.style.display = 'flex';
+      } catch (err) {
+        showStatus('error', 'Sin conexión con el servidor. Intenta de nuevo.');
+        previewBox.style.display = 'flex';
+      } finally {
+        scanBtn.disabled = false;
+        changeBtn.disabled = false;
+      }
+    });
+
+    backBtn.addEventListener('click', () => {
+      window.close();
+    });
+  </script>
+</body>
+</html>
