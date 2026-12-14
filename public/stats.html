@@ -1,0 +1,1214 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#05070B">
+    <meta name="robots" content="noindex, nofollow">
+    <title>La Tasa — Panel de Estadísticas</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg: #05070B;
+            --card: rgba(15, 23, 42, 0.78);
+            --card-soft: rgba(255, 255, 255, 0.035);
+            --border: rgba(255, 255, 255, 0.09);
+            --text: #F8FAFC;
+            --muted: #94A3B8;
+            --cyan: #00E5FF;
+            --mint: #00FF9D;
+            --amber: #F0B90B;
+            --violet: #A78BFA;
+            --danger: #F87171;
+            --radius-lg: 22px;
+            --radius-md: 14px;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        .aurora-bg {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+
+        .orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(110px);
+            opacity: 0.14;
+        }
+
+        .orb-1 { width: 440px; height: 440px; background: var(--cyan); top: -160px; left: -120px; }
+        .orb-2 { width: 420px; height: 420px; background: var(--mint); bottom: -180px; right: -120px; opacity: 0.11; }
+        .orb-3 { width: 320px; height: 320px; background: var(--violet); top: 35%; left: 55%; opacity: 0.09; }
+
+        /* LOGIN GATE */
+        .login-wrap {
+            position: relative;
+            z-index: 2;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .login-card {
+            width: 100%;
+            max-width: 400px;
+            background: var(--card);
+            backdrop-filter: blur(18px);
+            border: 1px solid rgba(0, 229, 255, 0.28);
+            border-radius: 26px;
+            padding: 28px 24px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+            text-align: center;
+        }
+
+        .login-icon {
+            width: 56px;
+            height: 56px;
+            margin: 0 auto 14px;
+            border-radius: 18px;
+            background: rgba(0, 229, 255, 0.14);
+            border: 1px solid rgba(0, 229, 255, 0.35);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--cyan);
+            font-size: 1.45rem;
+        }
+
+        .login-title {
+            margin: 0 0 6px;
+            font-size: 1.4rem;
+            font-weight: 900;
+        }
+
+        .login-sub {
+            margin: 0 0 20px;
+            font-size: 0.85rem;
+            color: var(--muted);
+        }
+
+        .input-group {
+            position: relative;
+            margin-bottom: 14px;
+        }
+
+        .key-input {
+            width: 100%;
+            padding: 14px 44px 14px 16px;
+            border-radius: 14px;
+            border: 1px solid var(--border);
+            background: rgba(5, 7, 11, 0.8);
+            color: var(--text);
+            font-family: inherit;
+            font-size: 0.95rem;
+            font-weight: 600;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .key-input:focus {
+            border-color: rgba(0, 229, 255, 0.6);
+        }
+
+        .toggle-vis {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: transparent;
+            border: none;
+            color: var(--muted);
+            cursor: pointer;
+            font-size: 0.95rem;
+            padding: 4px;
+        }
+
+        .remember-row {
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 8px;
+            margin-bottom: 16px;
+            font-size: 0.8rem;
+            color: var(--muted);
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .remember-row input {
+            accent-color: var(--cyan);
+            width: 15px;
+            height: 15px;
+        }
+
+        .primary-btn {
+            width: 100%;
+            padding: 14px 18px;
+            border: none;
+            border-radius: 14px;
+            background: linear-gradient(135deg, var(--cyan) 0%, var(--mint) 100%);
+            color: #041016;
+            font-family: inherit;
+            font-size: 0.98rem;
+            font-weight: 900;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: transform 0.15s, opacity 0.15s;
+        }
+
+        .primary-btn:hover { transform: translateY(-1px); }
+        .primary-btn:disabled { opacity: 0.6; cursor: wait; }
+
+        .login-error {
+            margin-top: 12px;
+            font-size: 0.8rem;
+            color: var(--danger);
+            min-height: 18px;
+            font-weight: 600;
+        }
+
+        /* DASHBOARD SHELL */
+        .dash-shell {
+            position: relative;
+            z-index: 1;
+            max-width: 1120px;
+            margin: 0 auto;
+            padding: 22px 16px 48px;
+            display: none;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        .topbar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 14px;
+            padding: 16px 20px;
+            background: var(--card);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+        }
+
+        .brand-row {
+            display: flex;
+            align-items: center;
+            gap: 13px;
+        }
+
+        .brand-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 14px;
+            background: rgba(0, 229, 255, 0.14);
+            border: 1px solid rgba(0, 229, 255, 0.35);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--cyan);
+            font-size: 1.2rem;
+        }
+
+        .brand-title {
+            margin: 0;
+            font-size: 1.32rem;
+            font-weight: 900;
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            flex-wrap: wrap;
+        }
+
+        .brand-sub {
+            font-size: 0.78rem;
+            color: var(--muted);
+            margin-top: 2px;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            border: 1px solid var(--border);
+            background: rgba(255, 255, 255, 0.04);
+        }
+
+        .dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--mint);
+            box-shadow: 0 0 8px var(--mint);
+        }
+
+        .dot.off {
+            background: var(--danger);
+            box-shadow: 0 0 8px var(--danger);
+        }
+
+        .topbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 8px 13px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text);
+            font-family: inherit;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.18s;
+        }
+
+        .btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .btn-cyan {
+            background: rgba(0, 229, 255, 0.14);
+            border-color: rgba(0, 229, 255, 0.4);
+            color: var(--cyan);
+        }
+
+        .btn-cyan:hover {
+            background: rgba(0, 229, 255, 0.24);
+        }
+
+        .btn-danger {
+            color: var(--danger);
+            border-color: rgba(248, 113, 113, 0.3);
+            background: rgba(248, 113, 113, 0.08);
+        }
+
+        .btn-danger:hover {
+            background: rgba(248, 113, 113, 0.18);
+        }
+
+        /* KPI GRID */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 14px;
+        }
+
+        @media (max-width: 960px) {
+            .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+
+        @media (max-width: 520px) {
+            .kpi-grid { grid-template-columns: 1fr; }
+        }
+
+        .kpi-card {
+            background: var(--card);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .kpi-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .kpi-label {
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .kpi-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 11px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.98rem;
+        }
+
+        .kpi-value {
+            font-size: 2.25rem;
+            font-weight: 900;
+            letter-spacing: -0.03em;
+            line-height: 1;
+        }
+
+        .kpi-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+            padding-top: 10px;
+            border-top: 1px solid rgba(255, 255, 255, 0.06);
+            font-size: 0.76rem;
+            color: var(--muted);
+        }
+
+        .today-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: rgba(0, 255, 157, 0.12);
+            border: 1px solid rgba(0, 255, 157, 0.3);
+            color: var(--mint);
+            font-weight: 800;
+            font-size: 0.72rem;
+        }
+
+        /* PANELS */
+        .panel {
+            background: var(--card);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .panel-title {
+            margin: 0;
+            font-size: 1.05rem;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+
+        .panel-sub {
+            font-size: 0.78rem;
+            color: var(--muted);
+            margin-top: 2px;
+        }
+
+        .pills-row {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .pill-btn {
+            padding: 6px 12px;
+            border-radius: 999px;
+            border: 1px solid var(--border);
+            background: rgba(255, 255, 255, 0.03);
+            color: var(--muted);
+            font-family: inherit;
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.18s;
+        }
+
+        .pill-btn.active {
+            color: var(--text);
+            background: rgba(0, 229, 255, 0.15);
+            border-color: rgba(0, 229, 255, 0.5);
+        }
+
+        /* CHART */
+        .chart-box {
+            position: relative;
+            width: 100%;
+            background: rgba(5, 7, 11, 0.45);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 16px 12px 10px;
+        }
+
+        #dailyChartSvg {
+            width: 100%;
+            height: 230px;
+            display: block;
+            overflow: visible;
+        }
+
+        .chart-tooltip {
+            position: absolute;
+            top: 12px;
+            right: 14px;
+            background: rgba(15, 23, 42, 0.95);
+            border: 1px solid rgba(0, 229, 255, 0.45);
+            border-radius: 10px;
+            padding: 7px 12px;
+            font-size: 0.78rem;
+            display: none;
+            pointer-events: none;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+        }
+
+        /* CHANNEL BREAKDOWN BAR */
+        .split-grid {
+            display: grid;
+            grid-template-columns: 1.55fr 1fr;
+            gap: 16px;
+        }
+
+        @media (max-width: 860px) {
+            .split-grid { grid-template-columns: 1fr; }
+        }
+
+        .metric-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .metric-item {
+            background: var(--card-soft);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 13px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .metric-item-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.85rem;
+            font-weight: 700;
+        }
+
+        .progress-track {
+            height: 8px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.06);
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            border-radius: 999px;
+            transition: width 0.4s ease;
+        }
+
+        /* TABLE */
+        .table-wrap {
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+            font-size: 0.84rem;
+        }
+
+        th, td {
+            padding: 11px 12px;
+            text-align: right;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        th:first-child, td:first-child {
+            text-align: left;
+        }
+
+        th {
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--muted);
+            font-weight: 700;
+        }
+
+        tbody tr:hover {
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .day-tag {
+            font-weight: 800;
+            color: var(--text);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .today-pill {
+            font-size: 0.65rem;
+            padding: 2px 7px;
+            border-radius: 999px;
+            background: rgba(0, 229, 255, 0.16);
+            color: var(--cyan);
+            font-weight: 800;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 28px 16px;
+            color: var(--muted);
+            font-size: 0.88rem;
+        }
+
+        .quick-links {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.78rem;
+            color: var(--muted);
+            padding-top: 4px;
+        }
+
+        .quick-links-group {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+    </style>
+</head>
+<body>
+    <div class="aurora-bg">
+        <div class="orb orb-1"></div>
+        <div class="orb orb-2"></div>
+        <div class="orb orb-3"></div>
+    </div>
+
+    <!-- LOGIN GATE -->
+    <div class="login-wrap" id="loginGate">
+        <form class="login-card" onsubmit="handleLogin(event)">
+            <div class="login-icon"><i class="fas fa-chart-pie"></i></div>
+            <h1 class="login-title">Panel La Tasa</h1>
+            <p class="login-sub">Ingresa tu clave de administrador para ver las estadísticas en tiempo real.</p>
+
+            <div class="input-group">
+                <input type="password" id="adminKeyInput" class="key-input" placeholder="Clave de administrador (ADMIN_KEY)" autocomplete="current-password" required>
+                <button type="button" class="toggle-vis" onclick="toggleKeyVis()" aria-label="Mostrar clave">
+                    <i class="far fa-eye" id="eyeIcon"></i>
+                </button>
+            </div>
+
+            <label class="remember-row">
+                <input type="checkbox" id="rememberKey" checked>
+                <span>Recordar clave en este navegador</span>
+            </label>
+
+            <button type="submit" class="primary-btn" id="loginBtn">
+                <i class="fas fa-unlock-alt"></i>
+                <span>Entrar al Dashboard</span>
+            </button>
+
+            <div class="login-error" id="loginError"></div>
+        </form>
+    </div>
+
+    <!-- DASHBOARD -->
+    <main class="dash-shell" id="dashboard">
+        <header class="topbar">
+            <div class="brand-row">
+                <div class="brand-icon"><i class="fas fa-chart-line"></i></div>
+                <div>
+                    <h1 class="brand-title">
+                        La Tasa Analytics
+                        <span class="badge" id="firebaseBadge">
+                            <span class="dot" id="firebaseDot"></span>
+                            <span id="firebaseBadgeText">Firebase</span>
+                        </span>
+                    </h1>
+                    <div class="brand-sub" id="lastSyncText">Cargando estadísticas...</div>
+                </div>
+            </div>
+
+            <div class="topbar-actions">
+                <div class="pills-row">
+                    <button class="pill-btn" data-days="7" onclick="setDays(7)">7D</button>
+                    <button class="pill-btn" data-days="14" onclick="setDays(14)">14D</button>
+                    <button class="pill-btn active" data-days="30" onclick="setDays(30)">30D</button>
+                </div>
+                <button class="btn btn-cyan" id="refreshBtn" onclick="loadStats(true)">
+                    <i class="fas fa-sync-alt" id="refreshIcon"></i>
+                    <span>Actualizar</span>
+                </button>
+                <button class="btn btn-danger" onclick="logout()" title="Cerrar sesión">
+                    <i class="fas fa-sign-out-alt"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- KPI CARDS -->
+        <section class="kpi-grid">
+            <article class="kpi-card">
+                <div class="kpi-head">
+                    <span class="kpi-label">Descargas Totales</span>
+                    <div class="kpi-icon" style="background: rgba(0, 255, 157, 0.14); color: var(--mint);">
+                        <i class="fab fa-android"></i>
+                    </div>
+                </div>
+                <div class="kpi-value" style="color: var(--mint);" id="kpiTotalDownloads">0</div>
+                <div class="kpi-footer">
+                    <span id="kpiDownloadsSplit">APK: 0 · Uptodown: 0</span>
+                    <span class="today-chip" id="kpiDownloadsToday">+0 hoy</span>
+                </div>
+            </article>
+
+            <article class="kpi-card">
+                <div class="kpi-head">
+                    <span class="kpi-label">Visitas al Sitio Web</span>
+                    <div class="kpi-icon" style="background: rgba(0, 229, 255, 0.14); color: var(--cyan);">
+                        <i class="fas fa-globe"></i>
+                    </div>
+                </div>
+                <div class="kpi-value" style="color: var(--cyan);" id="kpiWebVisits">0</div>
+                <div class="kpi-footer">
+                    <span id="kpiWebUnique">Únicos: 0</span>
+                    <span class="today-chip" id="kpiWebToday">+0 hoy</span>
+                </div>
+            </article>
+
+            <article class="kpi-card">
+                <div class="kpi-head">
+                    <span class="kpi-label">App Android (Activos)</span>
+                    <div class="kpi-icon" style="background: rgba(167, 139, 250, 0.16); color: var(--violet);">
+                        <i class="fas fa-mobile-alt"></i>
+                    </div>
+                </div>
+                <div class="kpi-value" style="color: var(--violet);" id="kpiAppDevices">0</div>
+                <div class="kpi-footer">
+                    <span id="kpiAppOpens">Aperturas: 0</span>
+                    <span class="today-chip" id="kpiAppToday">+0 hoy</span>
+                </div>
+            </article>
+
+            <article class="kpi-card">
+                <div class="kpi-head">
+                    <span class="kpi-label">Conversión Web → App</span>
+                    <div class="kpi-icon" style="background: rgba(240, 185, 11, 0.15); color: var(--amber);">
+                        <i class="fas fa-bolt"></i>
+                    </div>
+                </div>
+                <div class="kpi-value" style="color: var(--amber);" id="kpiConversion">0%</div>
+                <div class="kpi-footer">
+                    <span id="kpiConvSub">Descargas / Visitas</span>
+                    <span class="today-chip" id="kpiTodayDate">--</span>
+                </div>
+            </article>
+        </section>
+
+        <!-- CHART + BREAKDOWN -->
+        <section class="split-grid">
+            <div class="panel">
+                <div class="panel-header">
+                    <div>
+                        <h2 class="panel-title"><i class="fas fa-chart-bar" style="color: var(--cyan);"></i> Actividad Diaria</h2>
+                        <div class="panel-sub" id="chartSub">Evolución diaria en hora de Venezuela</div>
+                    </div>
+                    <div class="pills-row" id="seriesPills">
+                        <button class="pill-btn active" data-series="web_visits" onclick="selectSeries('web_visits')">Visitas</button>
+                        <button class="pill-btn" data-series="downloads" onclick="selectSeries('downloads')">Descargas</button>
+                        <button class="pill-btn" data-series="app_opens" onclick="selectSeries('app_opens')">App</button>
+                        <button class="pill-btn" data-series="web_unique_visitors" onclick="selectSeries('web_unique_visitors')">Únicos Web</button>
+                    </div>
+                </div>
+
+                <div class="chart-box">
+                    <div class="chart-tooltip" id="chartTooltip"></div>
+                    <svg id="dailyChartSvg" viewBox="0 0 640 230" preserveAspectRatio="none"></svg>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header">
+                    <div>
+                        <h2 class="panel-title"><i class="fas fa-layer-group" style="color: var(--mint);"></i> Resumen de Hoy</h2>
+                        <div class="panel-sub" id="todayPanelSub">Desglose de canales</div>
+                    </div>
+                </div>
+
+                <div class="metric-list" id="todayBreakdown"></div>
+            </div>
+        </section>
+
+        <!-- DAILY TABLE -->
+        <section class="panel">
+            <div class="panel-header">
+                <div>
+                    <h2 class="panel-title"><i class="fas fa-calendar-alt" style="color: var(--amber);"></i> Historial por Día</h2>
+                    <div class="panel-sub">Registros guardados en Firebase Realtime Database</div>
+                </div>
+            </div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Visitas Web</th>
+                            <th>Únicos Web</th>
+                            <th>APK Directo</th>
+                            <th>Uptodown</th>
+                            <th>App Aperturas</th>
+                            <th>App Dispositivos</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dailyTableBody"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <footer class="quick-links">
+            <div>Auto-actualización cada 30s · Zona horaria: America/Caracas</div>
+            <div class="quick-links-group">
+                <a class="btn" href="/"><i class="fas fa-home"></i> Ver sitio público</a>
+                <a class="btn" href="https://console.firebase.google.com/project/latasa-2ae90/database" target="_blank" rel="noopener">
+                    <i class="fas fa-database" style="color: var(--amber);"></i> Realtime DB
+                </a>
+                <a class="btn" href="https://console.firebase.google.com/project/latasa-2ae90/analytics" target="_blank" rel="noopener">
+                    <i class="fas fa-fire" style="color: var(--cyan);"></i> Firebase Analytics
+                </a>
+            </div>
+        </footer>
+    </main>
+
+    <script>
+        const STORAGE_KEY = 'latasa_admin_key_v1';
+
+        const state = {
+            adminKey: '',
+            days: 30,
+            series: 'web_visits',
+            data: null,
+            timer: null
+        };
+
+        const SERIES_META = {
+            web_visits: { label: 'Visitas Web', color: '#00E5FF', extract: d => d.web_visits || 0 },
+            downloads: { label: 'Descargas Totales', color: '#00FF9D', extract: d => (d.apk_downloads || 0) + (d.uptodown_clicks || 0) },
+            app_opens: { label: 'Aperturas App', color: '#A78BFA', extract: d => d.app_opens || 0 },
+            web_unique_visitors: { label: 'Visitantes Únicos Web', color: '#F0B90B', extract: d => d.web_unique_visitors || 0 }
+        };
+
+        function fmt(n) {
+            return Number(n || 0).toLocaleString('es-VE');
+        }
+
+        function toggleKeyVis() {
+            const input = document.getElementById('adminKeyInput');
+            const icon = document.getElementById('eyeIcon');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.className = 'far fa-eye-slash';
+            } else {
+                input.type = 'password';
+                icon.className = 'far fa-eye';
+            }
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const key = document.getElementById('adminKeyInput').value.trim();
+            const remember = document.getElementById('rememberKey').checked;
+            const errEl = document.getElementById('loginError');
+            const btn = document.getElementById('loginBtn');
+
+            errEl.textContent = '';
+            btn.disabled = true;
+
+            try {
+                const ok = await fetchStatsWithKey(key);
+                if (!ok) {
+                    errEl.textContent = 'Clave incorrecta. Verifica tu ADMIN_KEY de Render.';
+                    return;
+                }
+                state.adminKey = key;
+                if (remember) {
+                    localStorage.setItem(STORAGE_KEY, key);
+                } else {
+                    sessionStorage.setItem(STORAGE_KEY, key);
+                    localStorage.removeItem(STORAGE_KEY);
+                }
+                showDashboard();
+            } catch (err) {
+                errEl.textContent = 'Error de conexión con el servidor.';
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem(STORAGE_KEY);
+            sessionStorage.removeItem(STORAGE_KEY);
+            state.adminKey = '';
+            clearInterval(state.timer);
+            document.getElementById('dashboard').style.display = 'none';
+            document.getElementById('loginGate').style.display = 'flex';
+            document.getElementById('adminKeyInput').value = '';
+            document.getElementById('loginError').textContent = '';
+        }
+
+        function showDashboard() {
+            document.getElementById('loginGate').style.display = 'none';
+            document.getElementById('dashboard').style.display = 'flex';
+            renderAll();
+            clearInterval(state.timer);
+            state.timer = setInterval(() => loadStats(false), 30000);
+        }
+
+        async function fetchStatsWithKey(key) {
+            const res = await fetch(`/api/admin/stats?days=${state.days}`, {
+                headers: key ? { 'x-admin-key': key } : {}
+            });
+            if (res.status === 401) return false;
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            state.data = await res.json();
+            return true;
+        }
+
+        async function loadStats(manual = false) {
+            const btn = document.getElementById('refreshBtn');
+            const icon = document.getElementById('refreshIcon');
+            if (manual) {
+                btn.disabled = true;
+                icon.classList.add('fa-spin');
+            }
+            try {
+                const ok = await fetchStatsWithKey(state.adminKey);
+                if (!ok) {
+                    logout();
+                    return;
+                }
+                renderAll();
+            } catch (err) {
+                console.warn('Error cargando stats:', err);
+            } finally {
+                if (manual) {
+                    btn.disabled = false;
+                    icon.classList.remove('fa-spin');
+                }
+            }
+        }
+
+        function setDays(days) {
+            state.days = days;
+            document.querySelectorAll('[data-days]').forEach(b => {
+                b.classList.toggle('active', Number(b.dataset.days) === days);
+            });
+            loadStats(true);
+        }
+
+        function selectSeries(seriesKey) {
+            state.series = seriesKey;
+            document.querySelectorAll('#seriesPills .pill-btn').forEach(b => {
+                b.classList.toggle('active', b.dataset.series === seriesKey);
+            });
+            renderChart();
+        }
+
+        function renderAll() {
+            const d = state.data;
+            if (!d) return;
+
+            const totals = d.totals || {};
+            const today = d.today || {};
+
+            // Status badge
+            const connected = Boolean(d.firebaseConnected);
+            document.getElementById('firebaseDot').classList.toggle('off', !connected);
+            document.getElementById('firebaseBadgeText').textContent = connected
+                ? 'Firebase Conectado'
+                : 'Modo Local';
+
+            const updatedStr = d.lastUpdated
+                ? new Date(d.lastUpdated).toLocaleString('es-VE', { timeZone: 'America/Caracas' })
+                : 'Sin eventos registrados aún';
+            document.getElementById('lastSyncText').textContent = `Último evento: ${updatedStr}`;
+
+            // KPIs
+            const apk = totals.apk_downloads || 0;
+            const uptodown = totals.uptodown_clicks || 0;
+            const totalDl = totals.total_downloads ?? (apk + uptodown);
+            const todayDl = (today.apk_downloads || 0) + (today.uptodown_clicks || 0);
+
+            const webVisits = totals.web_visits || 0;
+            const webUnique = totals.web_unique_visitors || 0;
+            const todayWeb = today.web_visits || 0;
+
+            const appDevices = totals.app_unique_devices || 0;
+            const appOpens = totals.app_opens || 0;
+            const todayApp = today.app_opens || 0;
+
+            const convPct = webVisits > 0 ? ((totalDl / webVisits) * 100).toFixed(1) : '0.0';
+
+            document.getElementById('kpiTotalDownloads').textContent = fmt(totalDl);
+            document.getElementById('kpiDownloadsSplit').textContent = `APK: ${fmt(apk)} · Uptodown: ${fmt(uptodown)}`;
+            document.getElementById('kpiDownloadsToday').textContent = `+${fmt(todayDl)} hoy`;
+
+            document.getElementById('kpiWebVisits').textContent = fmt(webVisits);
+            document.getElementById('kpiWebUnique').textContent = `Visitantes únicos: ${fmt(webUnique)}`;
+            document.getElementById('kpiWebToday').textContent = `+${fmt(todayWeb)} hoy`;
+
+            document.getElementById('kpiAppDevices').textContent = fmt(appDevices);
+            document.getElementById('kpiAppOpens').textContent = `Aperturas totales: ${fmt(appOpens)}`;
+            document.getElementById('kpiAppToday').textContent = `+${fmt(todayApp)} aperturas hoy`;
+
+            document.getElementById('kpiConversion').textContent = `${convPct}%`;
+            document.getElementById('kpiTodayDate').textContent = d.todayKey || '--';
+
+            renderBreakdown(totals, today, d.todayKey);
+            renderChart();
+            renderTable(d.daily || {}, d.todayKey);
+        }
+
+        function renderBreakdown(totals, today, todayKey) {
+            document.getElementById('todayPanelSub').textContent = `Hoy (${todayKey || '--'}) vs acumulado`;
+
+            const items = [
+                {
+                    label: 'Visitas Web (hoy)',
+                    val: today.web_visits || 0,
+                    sub: `${fmt(today.web_unique_visitors || 0)} únicos hoy`,
+                    color: '#00E5FF',
+                    max: Math.max(today.web_visits || 0, today.app_opens || 0, (today.apk_downloads || 0) + (today.uptodown_clicks || 0), 1)
+                },
+                {
+                    label: 'Descargas APK directo',
+                    val: today.apk_downloads || 0,
+                    sub: `Total acumulado: ${fmt(totals.apk_downloads || 0)}`,
+                    color: '#00FF9D',
+                    max: Math.max(today.web_visits || 0, today.apk_downloads || 0, 1)
+                },
+                {
+                    label: 'Clics en Uptodown',
+                    val: today.uptodown_clicks || 0,
+                    sub: `Total acumulado: ${fmt(totals.uptodown_clicks || 0)}`,
+                    color: '#38BDF8',
+                    max: Math.max(today.web_visits || 0, today.uptodown_clicks || 0, 1)
+                },
+                {
+                    label: 'Aperturas App Android',
+                    val: today.app_opens || 0,
+                    sub: `${fmt(today.app_unique_devices || 0)} dispositivos activos hoy`,
+                    color: '#A78BFA',
+                    max: Math.max(today.web_visits || 0, today.app_opens || 0, 1)
+                }
+            ];
+
+            document.getElementById('todayBreakdown').innerHTML = items.map(it => {
+                const pct = Math.min(100, Math.round((it.val / it.max) * 100));
+                return `
+                    <div class="metric-item">
+                        <div class="metric-item-top">
+                            <span>${it.label}</span>
+                            <span style="color: ${it.color}; font-size: 1rem;">${fmt(it.val)}</span>
+                        </div>
+                        <div class="progress-track">
+                            <div class="progress-fill" style="width: ${pct}%; background: ${it.color};"></div>
+                        </div>
+                        <div style="font-size: 0.73rem; color: var(--muted);">${it.sub}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderChart() {
+            const svg = document.getElementById('dailyChartSvg');
+            const tooltip = document.getElementById('chartTooltip');
+            tooltip.style.display = 'none';
+
+            const daily = state.data?.daily || {};
+            const meta = SERIES_META[state.series];
+            const keys = Object.keys(daily).sort();
+
+            if (keys.length === 0) {
+                svg.innerHTML = `<text x="320" y="115" text-anchor="middle" fill="#94A3B8" font-size="14">Todavía no hay historial diario para graficar</text>`;
+                return;
+            }
+
+            const points = keys.map(date => ({
+                date,
+                val: meta.extract(daily[date] || {})
+            }));
+
+            document.getElementById('chartSub').textContent =
+                `${meta.label} · ${points.length} día${points.length === 1 ? '' : 's'} registrado${points.length === 1 ? '' : 's'}`;
+
+            const W = 640, H = 230;
+            const padL = 44, padR = 16, padT = 18, padB = 30;
+            const plotW = W - padL - padR;
+            const plotH = H - padT - padB;
+            const maxVal = Math.max(...points.map(p => p.val), 1);
+
+            const grid = [0, 0.5, 1].map(t => {
+                const y = padT + t * plotH;
+                const v = Math.round(maxVal * (1 - t));
+                return `
+                    <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="4 4" />
+                    <text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#94A3B8" font-size="10">${fmt(v)}</text>
+                `;
+            }).join('');
+
+            const slotW = plotW / points.length;
+            const barW = Math.min(40, Math.max(8, slotW * 0.58));
+
+            window.__dashPoints = points;
+            window.__dashMeta = meta;
+
+            const bars = points.map((p, i) => {
+                const barH = Math.max(p.val > 0 ? 4 : 1, (p.val / maxVal) * plotH);
+                const x = padL + i * slotW + (slotW - barW) / 2;
+                const y = padT + plotH - barH;
+                const showLabel = points.length <= 10 || i === 0 || i === points.length - 1 || i % Math.ceil(points.length / 6) === 0;
+                const label = showLabel
+                    ? `<text x="${(x + barW / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#94A3B8" font-size="10">${p.date.slice(5)}</text>`
+                    : '';
+
+                return `
+                    <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="6"
+                        fill="url(#barGrad)" style="cursor:pointer;"
+                        onmouseenter="showDashTip(${i})" onclick="showDashTip(${i})" />
+                    ${label}
+                `;
+            }).join('');
+
+            svg.innerHTML = `
+                <defs>
+                    <linearGradient id="barGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="${meta.color}" stop-opacity="0.95"/>
+                        <stop offset="100%" stop-color="${meta.color}" stop-opacity="0.28"/>
+                    </linearGradient>
+                </defs>
+                ${grid}
+                ${bars}
+            `;
+        }
+
+        window.showDashTip = function(index) {
+            const p = window.__dashPoints?.[index];
+            const meta = window.__dashMeta;
+            if (!p || !meta) return;
+            const tip = document.getElementById('chartTooltip');
+            tip.style.display = 'block';
+            tip.innerHTML = `
+                <div style="color: var(--muted); font-size: 0.7rem;">${p.date}</div>
+                <div style="color: ${meta.color}; font-weight: 800; font-size: 0.95rem;">${fmt(p.val)} ${meta.label}</div>
+            `;
+        };
+
+        function renderTable(daily, todayKey) {
+            const tbody = document.getElementById('dailyTableBody');
+            const keys = Object.keys(daily).sort().reverse();
+
+            if (keys.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="empty-state">Aún no hay registros diarios.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = keys.map(date => {
+                const row = daily[date] || {};
+                const isToday = date === todayKey;
+                return `
+                    <tr>
+                        <td>
+                            <span class="day-tag">
+                                ${date}
+                                ${isToday ? '<span class="today-pill">HOY</span>' : ''}
+                            </span>
+                        </td>
+                        <td style="color: var(--cyan); font-weight: 700;">${fmt(row.web_visits)}</td>
+                        <td>${fmt(row.web_unique_visitors)}</td>
+                        <td style="color: var(--mint); font-weight: 700;">${fmt(row.apk_downloads)}</td>
+                        <td style="color: #38BDF8; font-weight: 700;">${fmt(row.uptodown_clicks)}</td>
+                        <td style="color: var(--violet); font-weight: 700;">${fmt(row.app_opens)}</td>
+                        <td>${fmt(row.app_unique_devices)}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // Auto-init from ?key=... or saved storage
+        (async function init() {
+            const params = new URLSearchParams(window.location.search);
+            const urlKey = params.get('key');
+            if (urlKey) {
+                // Clean key from address bar
+                window.history.replaceState({}, document.title, window.location.pathname);
+            }
+
+            const candidateKey = urlKey || localStorage.getItem(STORAGE_KEY) || sessionStorage.getItem(STORAGE_KEY) || '';
+            if (candidateKey) {
+                try {
+                    const ok = await fetchStatsWithKey(candidateKey);
+                    if (ok) {
+                        state.adminKey = candidateKey;
+                        if (urlKey) localStorage.setItem(STORAGE_KEY, candidateKey);
+                        showDashboard();
+                        return;
+                    }
+                } catch {}
+            }
+            document.getElementById('loginGate').style.display = 'flex';
+        })();
+    </script>
+</body>
+</html>

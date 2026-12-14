@@ -183,6 +183,10 @@ app.get('/api/admin/stats', async (req, res) => {
     }
 });
 
+app.get(['/stats', '/admin'], (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'stats.html'));
+});
+
 app.use(express.static('public'));
 
 // 404 Catch-all for API
