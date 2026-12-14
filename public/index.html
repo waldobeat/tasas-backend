@@ -459,9 +459,270 @@
             opacity: 1;
             transform: translateX(-50%) translateY(0);
         }
+
+        /* INTRO PROMO VIDEO AD MODAL */
+        .promo-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            background: rgba(3, 6, 12, 0.94);
+            backdrop-filter: blur(18px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+            opacity: 1;
+            transition: opacity 0.3s ease;
+        }
+
+        .promo-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .promo-frame {
+            position: relative;
+            width: 100%;
+            max-width: 430px;
+            max-height: 92vh;
+            border-radius: 26px;
+            overflow: hidden;
+            background: #020409;
+            border: 1px solid rgba(0, 229, 255, 0.38);
+            box-shadow: 0 25px 70px rgba(0, 0, 0, 0.78), 0 0 45px rgba(0, 229, 255, 0.16);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .promo-video-wrap {
+            position: relative;
+            width: 100%;
+            background: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .promo-video {
+            width: 100%;
+            max-height: 70vh;
+            display: block;
+            object-fit: contain;
+            background: #000;
+        }
+
+        .promo-top-bar {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            right: 12px;
+            z-index: 4;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .promo-chip-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 12px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            background: rgba(5, 7, 11, 0.72);
+            backdrop-filter: blur(10px);
+            color: #F8FAFC;
+            font-family: inherit;
+            font-size: 0.76rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .promo-chip-btn:hover:not(:disabled) {
+            background: rgba(0, 229, 255, 0.24);
+            border-color: rgba(0, 229, 255, 0.55);
+        }
+
+        .promo-chip-btn:disabled {
+            opacity: 0.78;
+            cursor: default;
+        }
+
+        .promo-play-fallback {
+            position: absolute;
+            inset: 0;
+            z-index: 3;
+            background: rgba(0, 0, 0, 0.45);
+            border: none;
+            color: #FFFFFF;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .promo-play-circle {
+            width: 72px;
+            height: 72px;
+            border-radius: 50%;
+            background: rgba(0, 229, 255, 0.92);
+            color: #041016;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.7rem;
+            box-shadow: 0 0 32px rgba(0, 229, 255, 0.6);
+        }
+
+        .promo-progress-track {
+            width: 100%;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .promo-progress-bar {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, var(--cyan), var(--mint));
+            transition: width 0.2s linear;
+        }
+
+        .promo-cta-footer {
+            padding: 16px 16px 18px;
+            background: linear-gradient(180deg, rgba(10, 15, 28, 0.96) 0%, #05070B 100%);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            text-align: center;
+        }
+
+        .promo-ad-badge {
+            font-size: 0.72rem;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--cyan);
+        }
+
+        .promo-cta-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            width: 100%;
+            padding: 15px 18px;
+            border-radius: 16px;
+            background: linear-gradient(135deg, #00E5FF 0%, #00FF9D 100%);
+            color: #041016;
+            text-decoration: none;
+            font-size: 1.05rem;
+            font-weight: 900;
+            box-shadow: 0 10px 28px rgba(0, 229, 255, 0.35);
+            animation: promoPulse 2.1s infinite ease-in-out;
+        }
+
+        @keyframes promoPulse {
+            0%, 100% { transform: scale(1); box-shadow: 0 10px 28px rgba(0, 229, 255, 0.35); }
+            50% { transform: scale(1.018); box-shadow: 0 14px 36px rgba(0, 255, 157, 0.5); }
+        }
+
+        .promo-sub-links {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            flex-wrap: wrap;
+            font-size: 0.78rem;
+        }
+
+        .promo-sub-links a,
+        .promo-sub-links button {
+            background: transparent;
+            border: none;
+            padding: 0;
+            font-family: inherit;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--secondary);
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        .promo-sub-links a:hover,
+        .promo-sub-links button:hover {
+            color: var(--text-main);
+        }
+
+        .replay-link {
+            background: transparent;
+            border: none;
+            color: var(--cyan);
+            font-family: inherit;
+            font-size: 0.74rem;
+            font-weight: 700;
+            cursor: pointer;
+            padding: 0;
+        }
     </style>
 </head>
 <body>
+    <!-- FULLSCREEN INTRO PROMO VIDEO AD -->
+    <div class="promo-overlay" id="introAdModal" role="dialog" aria-modal="true" aria-label="Publicidad App La Tasa">
+        <div class="promo-frame">
+            <div class="promo-video-wrap">
+                <div class="promo-top-bar">
+                    <button type="button" class="promo-chip-btn" id="promoMuteBtn" onclick="togglePromoSound()">
+                        <i class="fas fa-volume-mute" id="promoMuteIcon"></i>
+                        <span id="promoMuteLabel">Activar sonido</span>
+                    </button>
+                    <button type="button" class="promo-chip-btn" id="promoSkipBtn" onclick="closePromoModal()" disabled>
+                        <span id="promoSkipLabel">Saltar en 3s...</span>
+                    </button>
+                </div>
+
+                <video
+                    id="promoVideo"
+                    class="promo-video"
+                    src="/intro-promo.mp4"
+                    autoplay
+                    muted
+                    playsinline
+                    webkit-playsinline
+                    preload="auto"
+                ></video>
+
+                <button type="button" class="promo-play-fallback" id="promoPlayFallback" onclick="forcePlayPromo()" aria-label="Reproducir video">
+                    <div class="promo-play-circle"><i class="fas fa-play" style="margin-left: 4px;"></i></div>
+                </button>
+            </div>
+
+            <div class="promo-progress-track">
+                <div class="promo-progress-bar" id="promoProgressBar"></div>
+            </div>
+
+            <div class="promo-cta-footer">
+                <div class="promo-ad-badge"><i class="fas fa-bolt"></i> App Oficial La Tasa · Gratis para Android</div>
+                <a href="/api/download" class="promo-cta-btn" onclick="window.trackEvent && window.trackEvent('download_apk', { method: 'intro_video_ad' })">
+                    <i class="fab fa-android" style="font-size: 1.35rem;"></i>
+                    <span>¡DESCÁRGALA YA! (APK)</span>
+                    <i class="fas fa-download"></i>
+                </a>
+                <div class="promo-sub-links">
+                    <a href="/api/download-uptodown" target="_blank" rel="noopener" onclick="window.trackEvent && window.trackEvent('click_uptodown', { method: 'intro_video_ad' })">
+                        <i class="fas fa-store"></i> También en Uptodown
+                    </a>
+                    <span style="opacity:0.3;">•</span>
+                    <button type="button" id="promoFooterSkip" onclick="closePromoModal()" style="display:none;">
+                        Continuar a la tasa BCV →
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="aurora-bg">
         <div class="aurora-orb orb-1"></div>
         <div class="aurora-orb orb-2"></div>
@@ -545,7 +806,7 @@
         <footer>
             <div id="footer-text"><i class="fas fa-sync fa-spin"></i> Sincronizando con el servidor...</div>
             <div>
-                Fuente oficial: <a href="https://www.bcv.org.ve" target="_blank" rel="noopener">bcv.org.ve</a> · © 2026 La Tasa
+                Fuente oficial: <a href="https://www.bcv.org.ve" target="_blank" rel="noopener">bcv.org.ve</a> · © 2026 La Tasa · <button type="button" class="replay-link" onclick="openPromoModal(true)"><i class="fas fa-play-circle"></i> Ver video</button>
             </div>
         </footer>
     </main>
@@ -672,10 +933,161 @@
             } catch {}
         }
 
+        // --- INTRO VIDEO AD CONTROLLER ---
+        let promoSkipTimer = null;
+        let promoCanClose = false;
+
+        function unlockPromoClose() {
+            promoCanClose = true;
+            const skipBtn = document.getElementById('promoSkipBtn');
+            const skipLabel = document.getElementById('promoSkipLabel');
+            const footerSkip = document.getElementById('promoFooterSkip');
+            if (skipBtn) skipBtn.disabled = false;
+            if (skipLabel) skipLabel.innerHTML = '<i class="fas fa-times"></i> Ver Dólar BCV';
+            if (footerSkip) footerSkip.style.display = 'inline';
+        }
+
+        function startPromoCountdown(seconds = 3) {
+            clearInterval(promoSkipTimer);
+            const skipBtn = document.getElementById('promoSkipBtn');
+            const skipLabel = document.getElementById('promoSkipLabel');
+            const footerSkip = document.getElementById('promoFooterSkip');
+
+            if (seconds <= 0) {
+                unlockPromoClose();
+                return;
+            }
+
+            promoCanClose = false;
+            let remaining = seconds;
+            if (skipBtn) skipBtn.disabled = true;
+            if (footerSkip) footerSkip.style.display = 'none';
+            if (skipLabel) skipLabel.textContent = `Saltar en ${remaining}s...`;
+
+            promoSkipTimer = setInterval(() => {
+                remaining -= 1;
+                if (remaining <= 0) {
+                    clearInterval(promoSkipTimer);
+                    unlockPromoClose();
+                } else if (skipLabel) {
+                    skipLabel.textContent = `Saltar en ${remaining}s...`;
+                }
+            }, 1000);
+        }
+
+        function openPromoModal(isReplay = false) {
+            const modal = document.getElementById('introAdModal');
+            const video = document.getElementById('promoVideo');
+            const fallback = document.getElementById('promoPlayFallback');
+            const bar = document.getElementById('promoProgressBar');
+            if (!modal || !video) return;
+
+            modal.style.display = 'flex';
+            requestAnimationFrame(() => modal.classList.remove('hidden'));
+            document.body.style.overflow = 'hidden';
+
+            video.currentTime = 0;
+            if (bar) bar.style.width = '0%';
+            video.muted = !isReplay;
+            updateMuteUI();
+
+            startPromoCountdown(isReplay ? 0 : 3);
+
+            const playPromise = video.play();
+            if (playPromise && typeof playPromise.then === 'function') {
+                playPromise.then(() => {
+                    if (fallback) fallback.style.display = 'none';
+                }).catch(() => {
+                    if (fallback) fallback.style.display = 'flex';
+                    unlockPromoClose();
+                });
+            }
+        }
+
+        function forcePlayPromo() {
+            const video = document.getElementById('promoVideo');
+            const fallback = document.getElementById('promoPlayFallback');
+            if (!video) return;
+            video.muted = false;
+            updateMuteUI();
+            video.play().then(() => {
+                if (fallback) fallback.style.display = 'none';
+            }).catch(() => {
+                video.muted = true;
+                updateMuteUI();
+                video.play().catch(() => {});
+                if (fallback) fallback.style.display = 'none';
+            });
+        }
+
+        function updateMuteUI() {
+            const video = document.getElementById('promoVideo');
+            const icon = document.getElementById('promoMuteIcon');
+            const label = document.getElementById('promoMuteLabel');
+            if (!video || !icon || !label) return;
+            if (video.muted) {
+                icon.className = 'fas fa-volume-mute';
+                label.textContent = 'Activar sonido';
+            } else {
+                icon.className = 'fas fa-volume-up';
+                label.textContent = 'Sonido activo';
+            }
+        }
+
+        function togglePromoSound() {
+            const video = document.getElementById('promoVideo');
+            if (!video) return;
+            video.muted = !video.muted;
+            updateMuteUI();
+            if (video.paused) {
+                video.play().catch(() => {});
+            }
+        }
+
+        function closePromoModal() {
+            if (!promoCanClose) return;
+            clearInterval(promoSkipTimer);
+            const modal = document.getElementById('introAdModal');
+            const video = document.getElementById('promoVideo');
+            if (video) {
+                video.pause();
+            }
+            if (modal) {
+                modal.classList.add('hidden');
+                setTimeout(() => { modal.style.display = 'none'; }, 300);
+            }
+            document.body.style.overflow = '';
+            if (window.trackEvent) window.trackEvent('close_intro_video');
+        }
+
+        (function setupPromoVideoListeners() {
+            const video = document.getElementById('promoVideo');
+            const bar = document.getElementById('promoProgressBar');
+            if (!video) return;
+
+            video.addEventListener('timeupdate', () => {
+                if (video.duration && Number.isFinite(video.duration) && bar) {
+                    bar.style.width = `${Math.min(100, (video.currentTime / video.duration) * 100)}%`;
+                }
+            });
+
+            video.addEventListener('ended', () => {
+                if (bar) bar.style.width = '100%';
+                clearInterval(promoSkipTimer);
+                unlockPromoClose();
+            });
+
+            video.addEventListener('error', () => {
+                promoCanClose = true;
+                closePromoModal();
+            });
+        })();
+
         updateHeaderDate();
         fetchDollarRate();
         fetchDownloadStats();
         trackWebVisit();
+        openPromoModal(false);
         setInterval(fetchDollarRate, 60000);
     </script>
 
