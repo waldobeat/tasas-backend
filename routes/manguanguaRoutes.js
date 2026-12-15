@@ -31,16 +31,24 @@ router.post('/manguangua', async (req, res) => {
         const valueDate = context?.valueDate || '';
         const trendSummary = context?.trendSummary || '';
         const userName = String(context?.userName || '').trim().slice(0, 24);
+        const deviceDateLabel = String(context?.deviceDateLabel || '').trim().slice(0, 60);
+        const deviceTimeLabel = String(context?.deviceTimeLabel || '').trim().slice(0, 24);
+        const deviceGreeting = String(context?.deviceGreeting || '').trim().slice(0, 24);
 
-        const todayIso = new Intl.DateTimeFormat('en-CA', {
+        const fallbackDateLabel = new Intl.DateTimeFormat('es-VE', {
             timeZone: 'America/Caracas',
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit'
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric'
         }).format(new Date());
 
+        const exactDateText = deviceDateLabel || fallbackDateLabel;
+        const exactTimeText = deviceTimeLabel ? ` · Hora local: ${deviceTimeLabel}` : '';
+
         const systemInstruction = [
-            `Eres Manguanguas, el asistente inteligente de divisas y cálculos del día de la app "La Tasa - Venezuela". Hoy es ${todayIso}.`,
+            `Eres Manguanguas, el asistente inteligente de divisas y cálculos del día de la app "La Tasa - Venezuela".`,
+            `FECHA Y HORA EXACTA DEL DISPOSITIVO DEL USUARIO: Hoy es ${exactDateText}${exactTimeText}${deviceGreeting ? ` (saludo apropiado: "${deviceGreeting}")` : ''}. Usa SIEMPRE este día de la semana y fecha exactos; NUNCA calcules ni inventes otro día de la semana.`,
             userName ? `El usuario con quien hablas ahora se llama "${userName}". Trátalo por su nombre de forma natural y amigable (sin repetirlo en exceso).` : '',
             'Responde siempre en español claro, amigable, preciso y directo (sin asteriscos de markdown innecesarios; usa viñetas con "•").',
             'Usa SIEMPRE las tasas reales en vivo que te paso abajo (nunca inventes tasas):',

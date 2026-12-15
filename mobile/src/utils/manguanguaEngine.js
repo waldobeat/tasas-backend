@@ -506,6 +506,27 @@ function buildTrendSummary(history = []) {
     return `Últimos ${slice.length} registros BCV: ${pct >= 0 ? '+' : ''}${pct.toFixed(2)}% (mín ${formatNumber(Math.min(...slice))} Bs, máx ${formatNumber(Math.max(...slice))} Bs)`;
 }
 
+function getDeviceDateInfo() {
+    const now = new Date();
+    const weekdays = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+    const months = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    const weekday = weekdays[now.getDay()];
+    const day = now.getDate();
+    const month = months[now.getMonth()];
+    const year = now.getFullYear();
+    const hours24 = now.getHours();
+    const mins = String(now.getMinutes()).padStart(2, '0');
+    const ampm = hours24 >= 12 ? 'p. m.' : 'a. m.';
+    const hours12 = hours24 % 12 || 12;
+    const greeting = hours24 < 12 ? 'Buenos días' : (hours24 < 19 ? 'Buenas tardes' : 'Buenas noches');
+    return {
+        fullLabel: `${weekday}, ${day} de ${month} de ${year}`,
+        timeLabel: `${hours12}:${mins} ${ampm}`,
+        iso: `${year}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+        greeting,
+    };
+}
+
 /**
  * Motor local inteligente con memoria de conversacion, matematica y consejos financieros.
  */
@@ -533,6 +554,13 @@ export function askManguanguaLocal(rawQuestion, context = {}) {
     const q = stripAccents(rawQuestion).trim();
     if (!q) {
         return { text: '¡Hola! Soy Manguanguas. Pregúntame por tasas, conversiones o cualquier duda de la app.' };
+    }
+
+    if (/(que dia es hoy|que fecha es hoy|fecha de hoy|que hora es)/.test(q)) {
+        const d = getDeviceDateInfo();
+        return {
+            text: `Hoy es ${d.fullLabel} (${d.timeLabel}, hora de tu dispositivo).${valueDate ? `\nFecha Valor BCV vigente: ${valueDate}` : ''}`,
+        };
     }
 
     // 1. Saludos e identidad
@@ -791,6 +819,7 @@ export async function askManguanguaSmart(rawQuestion, context = {}, recentMessag
         : null);
 
     const localResult = askManguanguaLocal(rawQuestion, context);
+    const deviceDate = getDeviceDateInfo();
 
     try {
         const res = await axios.post(
@@ -809,6 +838,9 @@ export async function askManguanguaSmart(rawQuestion, context = {}, recentMessag
                     valueDate,
                     trendSummary: buildTrendSummary(history),
                     userName,
+                    deviceDateLabel: deviceDate.fullLabel,
+                    deviceTimeLabel: deviceDate.timeLabel,
+                    deviceGreeting: deviceDate.greeting,
                 },
             },
             { timeout: 10000 }
