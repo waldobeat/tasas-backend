@@ -126,7 +126,7 @@ app.post('/api/register-token', (req, res) => {
     }
 });
 
-const UPTODOWN_URL = 'https://la-tasa-dolar-en-venezuela.en.uptodown.com/android';
+const UPTODOWN_URL = 'https://la-tasa-dolar-en-venezuela.uptodown.com/android';
 
 // Download tracking endpoint (APK directo)
 app.get('/api/download', async (req, res) => {

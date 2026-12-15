@@ -663,18 +663,6 @@ const ManguanguaModal = ({
                             </Text>
                         </View>
 
-                        <TouchableOpacity
-                            onPress={toggleSound}
-                            style={[styles.iconBtn, { backgroundColor: surfaceAlt }]}
-                            accessibilityLabel="Activar o silenciar aviso de respuesta"
-                        >
-                            <Ionicons
-                                name={soundEnabled ? 'volume-high-outline' : 'volume-mute-outline'}
-                                size={18}
-                                color={soundEnabled ? accent : textSub}
-                            />
-                        </TouchableOpacity>
-
                         <TouchableOpacity onPress={handleClear} style={[styles.iconBtn, { backgroundColor: surfaceAlt }]}>
                             <Ionicons name="trash-outline" size={17} color={textSub} />
                         </TouchableOpacity>
