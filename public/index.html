@@ -1197,6 +1197,8 @@
                 if (bar) bar.style.width = '100%';
                 clearInterval(promoSkipTimer);
                 unlockPromoClose();
+                promoCanClose = true;
+                setTimeout(() => { closePromoModal(); }, 250);
             });
 
             video.addEventListener('error', () => {
