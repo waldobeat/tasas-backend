@@ -30,6 +30,7 @@ router.post('/manguangua', async (req, res) => {
         const spreadBs = context?.spreadBs ?? null;
         const valueDate = context?.valueDate || '';
         const trendSummary = context?.trendSummary || '';
+        const userName = String(context?.userName || '').trim().slice(0, 24);
 
         const todayIso = new Intl.DateTimeFormat('en-CA', {
             timeZone: 'America/Caracas',
@@ -40,6 +41,7 @@ router.post('/manguangua', async (req, res) => {
 
         const systemInstruction = [
             `Eres Manguanguas, el asistente inteligente de divisas y cálculos del día de la app "La Tasa - Venezuela". Hoy es ${todayIso}.`,
+            userName ? `El usuario con quien hablas ahora se llama "${userName}". Trátalo por su nombre de forma natural y amigable (sin repetirlo en exceso).` : '',
             'Responde siempre en español claro, amigable, preciso y directo (sin asteriscos de markdown innecesarios; usa viñetas con "•").',
             'Usa SIEMPRE las tasas reales en vivo que te paso abajo (nunca inventes tasas):',
             `- Dólar Oficial BCV: ${bcvUsd > 0 ? bcvUsd.toFixed(2) + ' Bs' : 'no disponible'}`,

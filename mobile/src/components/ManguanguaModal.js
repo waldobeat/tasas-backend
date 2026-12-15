@@ -29,12 +29,35 @@ const FINANCE_API_URL = 'https://tasas-backend.onrender.com/api/finance-v2';
 const SCAN_DEBT_URL = 'https://tasas-backend.onrender.com/scan-debt';
 const CHAT_STORAGE_KEY = 'manguangua_chat_history_v1';
 const SOUND_PREF_KEY = 'manguangua_sound_enabled_v1';
+const USER_NAME_KEY = 'manguanguas_user_name_v1';
 const HISTORY_TTL_MS = 24 * 60 * 60 * 1000; // 24 horas por dispositivo
 
-const createWelcomeMessage = () => ({
+function extractPreferredName(raw) {
+    let s = String(raw || '').trim();
+    s = s.replace(/^(hola[,!.\s]*|buenas[,!.\s]*|epale[,!.\s]*)/i, '').trim();
+    s = s.replace(/^(me\s+llamo|mi\s+nombre\s+es|soy|llamame|llámame|dime|puedes\s+llamarme|cambiame\s+el\s+nombre\s+a|cámbiame\s+el\s+nombre\s+a)\s+/i, '').trim();
+    s = s.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ0-9\s'-]/g, '').trim();
+    const firstPart = s.split(/\s+/).slice(0, 2).join(' ').slice(0, 24).trim();
+    if (firstPart.length < 2) return '';
+    return firstPart
+        .split(/\s+/)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+        .join(' ');
+}
+
+const createAskNameMessage = () => ({
+    id: `welcome_name_${Date.now()}`,
+    from: 'bot',
+    text: '¡Hola! Soy Manguanguas, tu asistente de La Tasa - Venezuela.\n\nPrimero me gustaría saber tu nombre o cómo quieres que te llame 😊',
+    ts: Date.now(),
+});
+
+const createWelcomeMessage = (name = '') => ({
     id: `welcome_${Date.now()}`,
     from: 'bot',
-    text: '¡Hola! Soy Manguanguas, tu asistente de La Tasa - Venezuela.\n\nPregúntame tasas en vivo (BCV, Euro, Binance P2P), conversiones del día (ej. "12$ en bolívares" o "5000 bs a dólares") o cuánto ahorras según la brecha.',
+    text: name
+        ? `¡Hola, ${name}! Soy Manguanguas, tu asistente de La Tasa - Venezuela.\n\nPregúntame tasas en vivo (BCV, Euro, Binance P2P), conversiones del día (ej. "12$ en bolívares" o "5000 bs a dólares") o cuánto ahorras según la brecha.`
+        : '¡Hola! Soy Manguanguas, tu asistente de La Tasa - Venezuela.\n\nPregúntame tasas en vivo (BCV, Euro, Binance P2P), conversiones del día (ej. "12$ en bolívares" o "5000 bs a dólares") o cuánto ahorras según la brecha.',
     ts: Date.now(),
 });
 
@@ -68,6 +91,8 @@ const ManguanguaModal = ({
     const [isTyping, setIsTyping] = useState(false);
     const [memory, setMemory] = useState({});
     const [soundEnabled, setSoundEnabled] = useState(true);
+    const [userName, setUserName] = useState('');
+    const [awaitingName, setAwaitingName] = useState(false);
     const [hydrated, setHydrated] = useState(false);
 
     // Manejo exacto del teclado en Android e iOS sin recortes ni espacios dobles
@@ -93,9 +118,10 @@ const ManguanguaModal = ({
 
         (async () => {
             try {
-                const [savedChatStr, savedSoundStr] = await Promise.all([
+                const [savedChatStr, savedSoundStr, savedNameStr] = await Promise.all([
                     AsyncStorage.getItem(CHAT_STORAGE_KEY),
                     AsyncStorage.getItem(SOUND_PREF_KEY),
+                    AsyncStorage.getItem(USER_NAME_KEY),
                 ]);
                 if (!mounted) return;
 
@@ -103,6 +129,19 @@ const ManguanguaModal = ({
                     setSoundEnabled(savedSoundStr === 'true');
                 }
 
+                const cleanSavedName = String(savedNameStr || '').trim();
+                setUserName(cleanSavedName);
+
+                // Primer inicio sin nombre guardado: pedir como quiere que lo llame
+                if (!cleanSavedName) {
+                    setAwaitingName(true);
+                    const askMsg = [createAskNameMessage()];
+                    setMessages(askMsg);
+                    setMemory({});
+                    return;
+                }
+
+                setAwaitingName(false);
                 const cutoff = Date.now() - HISTORY_TTL_MS;
                 if (savedChatStr) {
                     const parsed = JSON.parse(savedChatStr);
@@ -116,11 +155,14 @@ const ManguanguaModal = ({
                             setMemory(parsed.memory);
                         }
                     } else {
-                        const fresh = [createWelcomeMessage()];
+                        const fresh = [createWelcomeMessage(cleanSavedName)];
                         setMessages(fresh);
                         setMemory({});
                         await AsyncStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify({ messages: fresh, memory: {} }));
                     }
+                } else {
+                    const fresh = [createWelcomeMessage(cleanSavedName)];
+                    setMessages(fresh);
                 }
             } catch (e) {
                 console.log('Manguangua history load error:', e?.message);
@@ -225,13 +267,52 @@ const ManguanguaModal = ({
         const afterUser = [...messages, userMsg];
         setMessages(afterUser);
         setInput('');
+
+        // Si es el primer inicio esperando nombre o pide cambiar su nombre
+        const wantsRename = /^(?:llamame|llámame|cambiame\s+el\s+nombre\s+a|cámbiame\s+el\s+nombre\s+a|mi\s+nombre\s+es)\s+.+/i.test(clean);
+        if (awaitingName || wantsRename) {
+            const picked = extractPreferredName(clean);
+            if (!picked) {
+                const retryMsg = {
+                    id: `b_${Date.now()}`,
+                    from: 'bot',
+                    text: 'Dime un nombre cortito para llamarte (por ejemplo: Carlos, María o tu apodo) 😊',
+                    ts: Date.now(),
+                };
+                const afterBot = [...afterUser, retryMsg];
+                setMessages(afterBot);
+                triggerReplyFeedback();
+                setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
+                return;
+            }
+
+            setUserName(picked);
+            setAwaitingName(false);
+            try { await AsyncStorage.setItem(USER_NAME_KEY, picked); } catch {}
+
+            const greetBot = {
+                id: `b_${Date.now()}`,
+                from: 'bot',
+                text: wantsRename
+                    ? `¡Perfecto! A partir de ahora te llamaré ${picked} 😊 ¿En qué puedo ayudarte hoy?`
+                    : `¡Mucho gusto, ${picked}! Ya guardé tu nombre en este dispositivo.\n\nPregúntame lo que necesites: tasas en vivo (BCV, Euro, Binance P2P), cuánto son 12$ en bolívares o cualquier cálculo del día.`,
+                ts: Date.now(),
+            };
+            const afterBot = [...afterUser, greetBot];
+            setMessages(afterBot);
+            persistChat(afterBot, memory);
+            triggerReplyFeedback();
+            setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
+            return;
+        }
+
         setIsTyping(true);
         persistChat(afterUser, memory);
         setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
 
         const result = await askManguanguaSmart(
             clean,
-            { rates, history, valueDate, analytics, lastUpdated, memory },
+            { rates, history, valueDate, analytics, lastUpdated, memory, userName },
             afterUser
         );
 
@@ -260,13 +341,16 @@ const ManguanguaModal = ({
         setIsTyping(false);
         setMemory({});
         const fresh = [
-            {
-                id: `welcome_${Date.now()}`,
-                from: 'bot',
-                text: 'Conversación borrada. Soy Manguanguas, ¿en qué puedo ayudarte ahora?',
-                ts: Date.now(),
-            },
+            userName
+                ? {
+                    id: `welcome_${Date.now()}`,
+                    from: 'bot',
+                    text: `Conversación borrada, ${userName}. Soy Manguanguas, ¿en qué puedo ayudarte ahora?`,
+                    ts: Date.now(),
+                }
+                : createAskNameMessage(),
         ];
+        if (!userName) setAwaitingName(true);
         setMessages(fresh);
         await persistChat(fresh, {});
     };

@@ -517,6 +517,7 @@ export function askManguanguaLocal(rawQuestion, context = {}) {
         analytics = null,
         lastUpdated = '',
         memory = {},
+        userName = '',
     } = context;
 
     const bcvUsd = parseFloat(rates?.bdv?.usd?.rate) || 0;
@@ -536,8 +537,9 @@ export function askManguanguaLocal(rawQuestion, context = {}) {
 
     // 1. Saludos e identidad
     if (/^(hola|buenas|buenos dias|buenas tardes|buenas noches|hey|que tal|epale|saludos|como estas|quien eres|que eres|que puedes hacer)/.test(q) && q.length < 52) {
+        const hi = userName ? `¡Épale, ${userName}!` : '¡Épale!';
         return {
-            text: `¡Épale! Soy Manguanguas, tu asistente inteligente de La Tasa - Venezuela.\n\nPregúntame lo que necesites en lenguaje normal:\n• "¿Cuánto son 12$ en bolívares?" o "5000 bs en dólares"\n• "3 x 15$ a BCV" o "¿Cómo está Binance P2P?"\n• "¿Me conviene pagar en bolívares?" o "¿Cuánto subió el dólar esta semana?"`,
+            text: `${hi} Soy Manguanguas, tu asistente inteligente de La Tasa - Venezuela.\n\nPregúntame lo que necesites en lenguaje normal:\n• "¿Cuánto son 12$ en bolívares?" o "5000 bs en dólares"\n• "3 x 15$ a BCV" o "¿Cómo está Binance P2P?"\n• "¿Me conviene pagar en bolívares?" o "¿Cuánto subió el dólar esta semana?"`,
         };
     }
 
@@ -778,7 +780,7 @@ export function askManguanguaLocal(rawQuestion, context = {}) {
  * 2) Si esta offline o sin API key, responde al instante con el motor local avanzado.
  */
 export async function askManguanguaSmart(rawQuestion, context = {}, recentMessages = []) {
-    const { rates, history = [], valueDate = '', analytics = null } = context;
+    const { rates, history = [], valueDate = '', analytics = null, userName = '' } = context;
     const bcvUsd = parseFloat(rates?.bdv?.usd?.rate) || 0;
     const bcvEur = parseFloat(rates?.bdv?.eur?.rate) || 0;
     const binanceUsd = parseFloat(rates?.binance?.usd?.rate) || 0;
@@ -806,6 +808,7 @@ export async function askManguanguaSmart(rawQuestion, context = {}, recentMessag
                     spreadBs: spread?.diffBs ?? null,
                     valueDate,
                     trendSummary: buildTrendSummary(history),
+                    userName,
                 },
             },
             { timeout: 10000 }
