@@ -19,6 +19,7 @@ const MarketTab = ({
     theme,
     onSelectConvert,
     onOpenAlerts,
+    onOpenManguangua,
 }) => {
     const heroRef = useRef();
     const [quickMode, setQuickMode] = useState('bcv'); // 'bcv' | 'binance'
@@ -152,18 +153,21 @@ const MarketTab = ({
 
                 <View style={styles.heroActions}>
                     <TouchableOpacity
+                        activeOpacity={0.85}
                         onPress={() => onSelectConvert('bcv-usd')}
                         style={[styles.primaryPillBtn, { backgroundColor: accent }]}
                     >
-                        <Ionicons name="swap-horizontal" size={16} color="#090B10" />
-                        <Text style={styles.primaryPillText}>Convertir USD</Text>
+                        <Ionicons name="calculator-outline" size={16} color="#090B10" />
+                        <Text style={styles.primaryPillText}>Calculadora</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                        onPress={() => onSelectConvert('binance-usd')}
-                        style={[styles.secondaryPillBtn, { backgroundColor: surfaceAlt }]}
+                        activeOpacity={0.85}
+                        onPress={() => onOpenManguangua?.()}
+                        style={[styles.secondaryPillBtn, { backgroundColor: surfaceAlt, flexDirection: 'row', gap: 6 }]}
                     >
-                        <Text style={[styles.secondaryPillText, { color: textMain }]}>Ir a Binance</Text>
+                        <Ionicons name="sparkles" size={15} color={accent} />
+                        <Text style={[styles.secondaryPillText, { color: textMain }]}>Usar IA</Text>
                     </TouchableOpacity>
                 </View>
             </View>

@@ -96,9 +96,7 @@ const AppLikeCard = ({ activeColors, theme }) => {
                 </Text>
                 <Text style={[styles.sub, { color: textSub }]}>
                     {liked
-                        ? (totalLikes !== null
-                            ? `${totalLikes} ${totalLikes === 1 ? 'persona apoya' : 'personas apoyan'} la app.`
-                            : 'Tu apoyo nos ayuda a seguir mejorando.')
+                        ? 'Tu apoyo nos ayuda a seguir mejorando cada día.'
                         : 'Si te ayuda en tu día a día, déjanos tu like.'}
                 </Text>
             </View>
@@ -123,9 +121,7 @@ const AppLikeCard = ({ activeColors, theme }) => {
                     />
                 </Animated.View>
                 <Text style={[styles.likeBtnText, { color: liked ? '#F43F5E' : '#FFFFFF' }]}>
-                    {liked
-                        ? (totalLikes !== null ? String(totalLikes) : 'Listo')
-                        : 'Me gusta'}
+                    {liked ? '¡Gracias!' : 'Me gusta'}
                 </Text>
             </TouchableOpacity>
         </View>

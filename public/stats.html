@@ -910,6 +910,20 @@
                     <span class="today-chip" id="kpiTodayDate">--</span>
                 </div>
             </article>
+
+            <article class="kpi-card">
+                <div class="kpi-head">
+                    <span class="kpi-label">Likes de la App</span>
+                    <div class="kpi-icon" style="background: rgba(244, 63, 94, 0.16); color: #FB7185;">
+                        <i class="fas fa-heart"></i>
+                    </div>
+                </div>
+                <div class="kpi-value" style="color: #FB7185;" id="kpiAppLikes">0</div>
+                <div class="kpi-footer">
+                    <span>1 like único por dispositivo</span>
+                    <span class="today-chip">Privado</span>
+                </div>
+            </article>
         </section>
 
         <!-- CHART + BREAKDOWN -->
@@ -1259,6 +1273,8 @@
 
             document.getElementById('kpiConversion').textContent = `${convPct}%`;
             document.getElementById('kpiTodayDate').textContent = d.todayKey || '--';
+            const appLikesEl = document.getElementById('kpiAppLikes');
+            if (appLikesEl) appLikesEl.textContent = fmt(totals.app_likes || 0);
 
             renderBreakdown(totals, today, d.todayKey);
             renderChart();

@@ -39,7 +39,7 @@ router.post('/manguangua', async (req, res) => {
         }).format(new Date());
 
         const systemInstruction = [
-            `Eres Manguangua, el asistente inteligente de divisas y cálculos del día de la app "La Tasa" en Venezuela. Hoy es ${todayIso}.`,
+            `Eres Manguanguas, el asistente inteligente de divisas y cálculos del día de la app "La Tasa - Venezuela". Hoy es ${todayIso}.`,
             'Responde siempre en español claro, amigable, preciso y directo (sin asteriscos de markdown innecesarios; usa viñetas con "•").',
             'Usa SIEMPRE las tasas reales en vivo que te paso abajo (nunca inventes tasas):',
             `- Dólar Oficial BCV: ${bcvUsd > 0 ? bcvUsd.toFixed(2) + ' Bs' : 'no disponible'}`,

@@ -19,7 +19,7 @@ const SettingsMenu = ({
     setActiveModule,
     onOpenPrivacy,
     onOpenGuide,
-    onOpenFinancePromo,
+    onOpenAlerts,
     onCheckUpdates,
     theme
 }) => {
@@ -108,8 +108,8 @@ const SettingsMenu = ({
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                             <BrandLogo size={36} radius={11} glowColor={theme.primary} />
                             <View>
-                                <Text style={{ fontSize: moderateScale(18), fontWeight: '800', color: activeColors.textDark, lineHeight: 21 }}>La Tasa</Text>
-                                <Text style={{ fontSize: 11.5, color: activeColors.secondary }}>Ajustes · v{appVersion}</Text>
+                                <Text style={{ fontSize: moderateScale(17), fontWeight: '800', color: activeColors.textDark, lineHeight: 20 }}>La Tasa - Venezuela</Text>
+                                <Text style={{ fontSize: 11.5, color: activeColors.secondary }}>Configuración · v{appVersion}</Text>
                             </View>
                         </View>
                         <TouchableOpacity onPress={onClose} style={{ padding: 6, borderRadius: 16, backgroundColor: activeColors.surfaceAlt || 'rgba(255,255,255,0.06)' }}>
@@ -243,6 +243,17 @@ const SettingsMenu = ({
                                     <Text style={{ color: activeColors.secondary, fontSize: 11 }}>
                                         v{appVersion} · Canal: {updateChannel}
                                     </Text>
+                                </View>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                onPress={() => { onOpenAlerts?.(); onClose(); }}
+                                style={{ flexDirection: 'row', alignItems: 'center', padding: scale(12), borderBottomWidth: 1, borderBottomColor: activeColors.border }}
+                            >
+                                <Ionicons name="notifications-outline" size={18} color={theme.primary} style={{ marginRight: 12 }} />
+                                <View style={{ flex: 1 }}>
+                                    <Text style={{ color: activeColors.textDark, fontWeight: '600' }}>Alertas y Metas de Precio</Text>
+                                    <Text style={{ color: activeColors.secondary, fontSize: 11 }}>Configura avisos y alertas de tasas</Text>
                                 </View>
                             </TouchableOpacity>
 

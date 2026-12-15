@@ -531,13 +531,13 @@ export function askManguanguaLocal(rawQuestion, context = {}) {
 
     const q = stripAccents(rawQuestion).trim();
     if (!q) {
-        return { text: '¡Hola! Soy Manguangua. Pregúntame por tasas, conversiones o cualquier duda de la app.' };
+        return { text: '¡Hola! Soy Manguanguas. Pregúntame por tasas, conversiones o cualquier duda de la app.' };
     }
 
     // 1. Saludos e identidad
     if (/^(hola|buenas|buenos dias|buenas tardes|buenas noches|hey|que tal|epale|saludos|como estas|quien eres|que eres|que puedes hacer)/.test(q) && q.length < 52) {
         return {
-            text: `¡Épale! Soy Manguangua, tu asistente inteligente de La Tasa.\n\nPregúntame lo que necesites en lenguaje normal:\n• "¿Cuánto son 12$ en bolívares?" o "5000 bs en dólares"\n• "3 x 15$ a BCV" o "¿Cómo está Binance P2P?"\n• "¿Me conviene pagar en bolívares?" o "¿Cuánto subió el dólar esta semana?"`,
+            text: `¡Épale! Soy Manguanguas, tu asistente inteligente de La Tasa - Venezuela.\n\nPregúntame lo que necesites en lenguaje normal:\n• "¿Cuánto son 12$ en bolívares?" o "5000 bs en dólares"\n• "3 x 15$ a BCV" o "¿Cómo está Binance P2P?"\n• "¿Me conviene pagar en bolívares?" o "¿Cuánto subió el dólar esta semana?"`,
         };
     }
 

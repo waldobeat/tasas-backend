@@ -442,21 +442,13 @@ export default function App() {
         <SafeAreaView style={{ flex: 1 }} edges={['top']}>
           <AppHeader
             lastUpdated={lastUpdated}
-            isStale={isStale}
             activeColors={activeColors}
             setMenuVisible={() => setShowSettings(true)}
-            onOpenAlerts={() => setActiveTab('alerts')}
-            alertsCount={alerts.length}
+            onOpenManguangua={() => {
+              setShowManguanguaGreeting(false);
+              setShowManguangua(true);
+            }}
             theme={currentTheme}
-          />
-
-          <BottomNav
-            activeTab={activeTab}
-            onSelectTab={setActiveTab}
-            activeColors={activeColors}
-            theme={currentTheme}
-            alertsCount={alerts.length}
-            hasTriggeredTarget={Boolean(triggeredTarget)}
           />
 
           <ScrollView
@@ -491,6 +483,10 @@ export default function App() {
                     theme={currentTheme}
                     onSelectConvert={handleSelectConvert}
                     onOpenAlerts={() => setActiveTab('alerts')}
+                    onOpenManguangua={() => {
+                      setShowManguanguaGreeting(false);
+                      setShowManguangua(true);
+                    }}
                   />
                 )}
 
@@ -528,61 +524,12 @@ export default function App() {
           </ScrollView>
         </SafeAreaView>
 
-        {/* Boton flotante con avatar caricatura de Manguangua IA */}
-        <View style={styles.manguanguaFabWrap} pointerEvents="box-none">
-          {showManguanguaGreeting && (
-            <View
-              style={[
-                styles.manguanguaBubble,
-                {
-                  backgroundColor: activeColors.surface || '#131722',
-                  borderColor: currentTheme.primary + '55',
-                },
-              ]}
-            >
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={() => {
-                  setShowManguanguaGreeting(false);
-                  setShowManguangua(true);
-                }}
-                style={{ flex: 1 }}
-              >
-                <Text style={[styles.manguanguaBubbleTitle, { color: currentTheme.primary }]}>
-                  Manguangua IA
-                </Text>
-                <Text style={[styles.manguanguaBubbleText, { color: activeColors.textDark }]}>
-                  Hola, soy Manguangua. ¿En qué puedo ayudarte?
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => setShowManguanguaGreeting(false)}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                style={{ paddingLeft: 8 }}
-              >
-                <Ionicons name="close" size={15} color={activeColors.secondary} />
-              </TouchableOpacity>
-            </View>
-          )}
-
-          <TouchableOpacity
-            activeOpacity={0.88}
-            onPress={() => {
-              setShowManguanguaGreeting(false);
-              setShowManguangua(true);
-            }}
-            style={[
-              styles.manguanguaFab,
-              {
-                borderColor: currentTheme.primary,
-                shadowColor: currentTheme.primary,
-              },
-            ]}
-          >
-            <Image source={MANGUANGUA_AVATAR} style={styles.manguanguaFabImg} />
-            <View style={[styles.manguanguaDot, { borderColor: activeColors.bg || '#090B10' }]} />
-          </TouchableOpacity>
-        </View>
+        <BottomNav
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          activeColors={activeColors}
+          theme={currentTheme}
+        />
 
         <ManguanguaModal
           visible={showManguangua}
@@ -616,7 +563,7 @@ export default function App() {
           theme={currentTheme}
           onOpenPrivacy={() => setShowPrivacy(true)}
           onOpenGuide={() => setShowGuide(true)}
-          onOpenFinancePromo={() => setShowFinancePromo(true)}
+          onOpenAlerts={() => setActiveTab('alerts')}
           onCheckUpdates={() => checkAndFetchOTA(true)}
         />
 
@@ -701,7 +648,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 14,
     paddingTop: 8,
-    paddingBottom: 92,
+    paddingBottom: 112,
   },
   dateBar: {
     fontSize: 11.5,
@@ -711,7 +658,7 @@ const styles = StyleSheet.create({
   },
   cookieBanner: {
     position: 'absolute',
-    bottom: 20,
+    bottom: 84,
     left: 14,
     right: 14,
     backgroundColor: 'rgba(15, 23, 42, 0.96)',

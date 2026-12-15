@@ -1,7 +1,9 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, Image, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import BrandLogo from './BrandLogo';
+
+const MANGUANGUA_AVATAR = require('../../assets/manguangua-avatar.png');
 
 const getGreeting = () => {
     const h = new Date().getHours();
@@ -12,52 +14,55 @@ const getGreeting = () => {
 
 const AppHeader = ({
     lastUpdated,
-    isStale,
     activeColors,
     setMenuVisible,
-    onOpenAlerts,
-    alertsCount = 0,
+    onOpenManguangua,
     theme
 }) => {
-    const accent = theme?.primary || '#38BDF8';
-    const surface = activeColors?.surface || '#131722';
+    const accent = theme?.primary || '#4F8CFF';
+    const surface = activeColors?.surface || '#161B26';
     const textMain = activeColors?.textDark || '#F8FAFC';
-    const textSub = activeColors?.secondary || '#8E99AD';
-    const border = activeColors?.border || 'rgba(255,255,255,0.07)';
+    const textSub = activeColors?.secondary || '#9CA7BA';
+    const border = activeColors?.border || 'rgba(255,255,255,0.08)';
 
     return (
         <View style={styles.header}>
             <View style={styles.leftCol}>
                 <View style={styles.brandRow}>
                     <BrandLogo size={30} radius={10} glowColor={accent} />
-                    <Text style={[styles.brandName, { color: textMain }]}>La Tasa</Text>
-                    <View style={[styles.statusChip, { backgroundColor: surface, borderColor: border }]}>
-                        <View style={[styles.dot, { backgroundColor: isStale ? '#F59E0B' : '#22C55E' }]} />
-                        <Text style={[styles.statusText, { color: textSub }]}>
-                            {isStale ? 'Respaldo' : 'En vivo'}
-                        </Text>
-                    </View>
+                    <Text
+                        style={[styles.brandName, { color: textMain }]}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.8}
+                    >
+                        La Tasa - Venezuela
+                    </Text>
                 </View>
 
                 <Text style={[styles.greetingText, { color: textSub }]}>
-                    {getGreeting()} {lastUpdated ? `· Act. ${lastUpdated}` : '· Edición Navidad'}
+                    {getGreeting()}{lastUpdated ? ` · Act. ${lastUpdated}` : ''}
                 </Text>
             </View>
 
             <View style={styles.actions}>
                 <TouchableOpacity
-                    onPress={onOpenAlerts}
-                    style={[styles.circleBtn, { backgroundColor: surface, borderColor: border }]}
+                    activeOpacity={0.82}
+                    onPress={onOpenManguangua}
+                    accessibilityLabel="Abrir Manguanguas IA"
+                    style={[styles.manguanguaBtn, { backgroundColor: surface, borderColor: accent }]}
                 >
-                    <Ionicons name="notifications-outline" size={19} color={textMain} />
-                    {alertsCount > 0 && <View style={styles.notifDot} />}
+                    <Image source={MANGUANGUA_AVATAR} style={styles.manguanguaImg} />
+                    <View style={[styles.onlineDot, { borderColor: surface }]} />
                 </TouchableOpacity>
 
                 <TouchableOpacity
+                    activeOpacity={0.8}
                     onPress={setMenuVisible}
+                    accessibilityLabel="Configuración"
                     style={[styles.circleBtn, { backgroundColor: surface, borderColor: border }]}
                 >
-                    <Ionicons name="ellipsis-horizontal" size={19} color={textMain} />
+                    <Ionicons name="settings-outline" size={20} color={textMain} />
                 </TouchableOpacity>
             </View>
         </View>
@@ -69,12 +74,14 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        paddingHorizontal: 18,
+        paddingHorizontal: 16,
         paddingTop: 10,
-        paddingBottom: 12,
+        paddingBottom: 10,
+        gap: 10,
     },
     leftCol: {
         flex: 1,
+        minWidth: 0,
         gap: 3,
     },
     brandRow: {
@@ -82,35 +89,11 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: 8,
     },
-    brandBadge: {
-        width: 28,
-        height: 28,
-        borderRadius: 10,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
     brandName: {
-        fontSize: 21,
+        flex: 1,
+        fontSize: 18.5,
         fontWeight: '800',
-        letterSpacing: -0.5,
-    },
-    statusChip: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 5,
-        paddingHorizontal: 9,
-        paddingVertical: 3,
-        borderRadius: 999,
-        borderWidth: 1,
-    },
-    dot: {
-        width: 6,
-        height: 6,
-        borderRadius: 3,
-    },
-    statusText: {
-        fontSize: 11,
-        fontWeight: '600',
+        letterSpacing: -0.4,
     },
     greetingText: {
         fontSize: 12,
@@ -121,23 +104,37 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: 8,
     },
+    manguanguaBtn: {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        borderWidth: 1.8,
+        alignItems: 'center',
+        justifyContent: 'center',
+        position: 'relative',
+    },
+    manguanguaImg: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+    },
+    onlineDot: {
+        position: 'absolute',
+        bottom: -1,
+        right: -1,
+        width: 11,
+        height: 11,
+        borderRadius: 5.5,
+        backgroundColor: '#22C55E',
+        borderWidth: 2,
+    },
     circleBtn: {
         width: 40,
         height: 40,
         borderRadius: 20,
         borderWidth: 1,
-        justifyContent: 'center',
         alignItems: 'center',
-        position: 'relative',
-    },
-    notifDot: {
-        position: 'absolute',
-        top: 9,
-        right: 10,
-        width: 7,
-        height: 7,
-        borderRadius: 3.5,
-        backgroundColor: '#22C55E',
+        justifyContent: 'center',
     },
 });
 

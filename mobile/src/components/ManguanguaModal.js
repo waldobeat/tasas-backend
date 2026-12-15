@@ -34,7 +34,7 @@ const HISTORY_TTL_MS = 24 * 60 * 60 * 1000; // 24 horas por dispositivo
 const createWelcomeMessage = () => ({
     id: `welcome_${Date.now()}`,
     from: 'bot',
-    text: '¡Hola! Soy Manguangua, tu asistente de La Tasa.\n\nPregúntame tasas en vivo (BCV, Euro, Binance P2P), conversiones del día (ej. "12$ en bolívares" o "5000 bs a dólares") o cuánto ahorras según la brecha.',
+    text: '¡Hola! Soy Manguanguas, tu asistente de La Tasa - Venezuela.\n\nPregúntame tasas en vivo (BCV, Euro, Binance P2P), conversiones del día (ej. "12$ en bolívares" o "5000 bs a dólares") o cuánto ahorras según la brecha.',
     ts: Date.now(),
 });
 
@@ -253,7 +253,7 @@ const ManguanguaModal = ({
             {
                 id: `welcome_${Date.now()}`,
                 from: 'bot',
-                text: 'Conversación borrada. Soy Manguangua, ¿en qué puedo ayudarte ahora?',
+                text: 'Conversación borrada. Soy Manguanguas, ¿en qué puedo ayudarte ahora?',
                 ts: Date.now(),
             },
         ];
@@ -447,7 +447,7 @@ const ManguanguaModal = ({
 
                         <View style={{ flex: 1 }}>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                                <Text style={[styles.botName, { color: textMain }]}>Manguangua</Text>
+                                <Text style={[styles.botName, { color: textMain }]}>Manguanguas</Text>
                                 <View style={[styles.aiTag, { backgroundColor: accent + '22' }]}>
                                     <Text style={[styles.aiTagText, { color: accent }]}>IA</Text>
                                 </View>
@@ -501,7 +501,7 @@ const ManguanguaModal = ({
                                 <View style={[styles.row, styles.rowLeft, { marginTop: 4 }]}>
                                     <Image source={MANGUANGUA_AVATAR} style={styles.miniAvatar} />
                                     <View style={[styles.typingBubble, { backgroundColor: surface, borderColor: border }]}>
-                                        <Text style={[styles.typingText, { color: textSub }]}>Manguangua está escribiendo...</Text>
+                                        <Text style={[styles.typingText, { color: textSub }]}>Manguanguas está escribiendo...</Text>
                                     </View>
                                 </View>
                             ) : null
