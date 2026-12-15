@@ -126,26 +126,42 @@ router.post('/manguangua', async (req, res) => {
 
         let response = null;
         for (const modelName of candidateModels) {
+            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+            const isGemini3 = /gemini-3/i.test(modelName);
+            const genCfg = isGemini3
+                ? { temperature: 0.65, maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: 'minimal' } }
+                : { temperature: 0.65, maxOutputTokens: 1024, thinkingConfig: { thinkingBudget: 0 } };
             try {
-                const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
                 response = await axios.post(
                     endpoint,
                     {
                         system_instruction: { parts: [{ text: systemInstruction }] },
                         contents,
-                        generationConfig: {
-                            temperature: 0.65,
-                            maxOutputTokens: 900,
-                            thinkingConfig: {
-                                thinkingBudget: 0
-                            }
-                        }
+                        generationConfig: genCfg
                     },
                     { timeout: 14000 }
                 );
                 break;
             } catch (e) {
                 const status = e.response?.status;
+                if (status === 400) {
+                    // Reintentar el mismo modelo sin thinkingConfig si el modelo no soporta ese parametro
+                    try {
+                        response = await axios.post(
+                            endpoint,
+                            {
+                                system_instruction: { parts: [{ text: systemInstruction }] },
+                                contents,
+                                generationConfig: { temperature: 0.65, maxOutputTokens: 2048 }
+                            },
+                            { timeout: 14000 }
+                        );
+                        break;
+                    } catch (e2) {
+                        console.warn(`⚠️ Manguanguas retry ${modelName} falló:`, e2.response?.status || e2.message);
+                        continue;
+                    }
+                }
                 console.warn(`⚠️ Manguanguas modelo ${modelName} falló (${status || e.message}):`, JSON.stringify(e.response?.data?.error?.message || '').slice(0, 180));
                 if (status === 404) continue;
                 throw e;
