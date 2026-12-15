@@ -14,6 +14,7 @@ import {
     Share,
     AppState,
     BackHandler,
+    Dimensions,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as WebBrowser from 'expo-web-browser';
@@ -30,7 +31,37 @@ const SCAN_DEBT_URL = 'https://tasas-backend.onrender.com/scan-debt';
 const CHAT_STORAGE_KEY = 'manguangua_chat_history_v1';
 const SOUND_PREF_KEY = 'manguangua_sound_enabled_v1';
 const USER_NAME_KEY = 'manguanguas_user_name_v1';
+const SPAM_STATE_KEY = 'manguanguas_spam_state_v1';
 const HISTORY_TTL_MS = 24 * 60 * 60 * 1000; // 24 horas por dispositivo
+const SPAM_BLOCK_MS = 24 * 60 * 60 * 1000; // Bloqueo de 24 horas por spam
+
+function isSpamMessage(text, lastUserText, recentTimestamps = []) {
+    const clean = String(text || '').trim().toLowerCase();
+    if (!clean) return false;
+    const now = Date.now();
+    // 1) Mensaje repetido identico seguido
+    if (lastUserText && clean === String(lastUserText).trim().toLowerCase()) {
+        return true;
+    }
+    // 2) Flood rapido: mas de 4 mensajes en los ultimos 10 segundos o <1.4s desde el ultimo
+    const lastTs = recentTimestamps[recentTimestamps.length - 1] || 0;
+    if (lastTs > 0 && now - lastTs < 1400) return true;
+    const in10s = recentTimestamps.filter((t) => now - t < 10000);
+    if (in10s.length >= 4) return true;
+    // 3) Basura / repeticion de letras o simbolos (ej. "aaaaaa", "......", "111111")
+    if (/^(.)\1{4,}$/.test(clean.replace(/\s+/g, ''))) return true;
+    if (/^[^a-zA-Z0-9áéíóúñÁÉÍÓÚÑ$€]+$/.test(clean) && clean.length >= 3) return true;
+    return false;
+}
+
+function formatRemainingBlock(blockedUntil) {
+    const ms = Math.max(0, blockedUntil - Date.now());
+    const totalMin = Math.ceil(ms / 60000);
+    const hrs = Math.floor(totalMin / 60);
+    const mins = totalMin % 60;
+    if (hrs > 0) return `${hrs}h ${mins}m`;
+    return `${mins}m`;
+}
 
 function extractPreferredName(raw) {
     let s = String(raw || '').trim();
@@ -93,7 +124,11 @@ const ManguanguaModal = ({
     const [soundEnabled, setSoundEnabled] = useState(true);
     const [userName, setUserName] = useState('');
     const [awaitingName, setAwaitingName] = useState(false);
+    const [spamCount, setSpamCount] = useState(0);
+    const [blockedUntil, setBlockedUntil] = useState(0);
     const [hydrated, setHydrated] = useState(false);
+    const recentSendTsRef = useRef([]);
+    const lastUserTextRef = useRef('');
 
     // Manejo exacto del teclado en Android e iOS sin recortes ni espacios dobles
     const [keyboardHeight, setKeyboardHeight] = useState(0);
@@ -118,12 +153,27 @@ const ManguanguaModal = ({
 
         (async () => {
             try {
-                const [savedChatStr, savedSoundStr, savedNameStr] = await Promise.all([
+                const [savedChatStr, savedSoundStr, savedNameStr, savedSpamStr] = await Promise.all([
                     AsyncStorage.getItem(CHAT_STORAGE_KEY),
                     AsyncStorage.getItem(SOUND_PREF_KEY),
                     AsyncStorage.getItem(USER_NAME_KEY),
+                    AsyncStorage.getItem(SPAM_STATE_KEY),
                 ]);
                 if (!mounted) return;
+
+                if (savedSpamStr) {
+                    try {
+                        const sp = JSON.parse(savedSpamStr);
+                        const until = Number(sp?.blockedUntil || 0);
+                        if (until > Date.now()) {
+                            setBlockedUntil(until);
+                            setSpamCount(Number(sp?.spamCount || 6));
+                        } else {
+                            setBlockedUntil(0);
+                            setSpamCount(Number(sp?.spamCount || 0) > 5 ? 0 : Number(sp?.spamCount || 0));
+                        }
+                    } catch {}
+                }
 
                 if (savedSoundStr !== null) {
                     setSoundEnabled(savedSoundStr === 'true');
@@ -220,7 +270,10 @@ const ManguanguaModal = ({
         const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
 
         const subShow = Keyboard.addListener(showEvent, (e) => {
-            const h = e?.endCoordinates?.height || 0;
+            const winH = Dimensions.get('window').height;
+            const rawH = e?.endCoordinates?.height || 0;
+            const screenY = e?.endCoordinates?.screenY || 0;
+            const h = rawH > 0 ? rawH : (screenY > 0 ? Math.max(0, winH - screenY) : 0);
             setKeyboardHeight(h);
             setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
         });
@@ -249,24 +302,88 @@ const ManguanguaModal = ({
     };
 
     const osResizedDelta = fullHeightRef.current > 0 && layoutHeight > 0
-        ? fullHeightRef.current - layoutHeight
+        ? Math.max(0, fullHeightRef.current - layoutHeight)
         : 0;
-    // Si Android ya encogio la ventana con adjustResize, no duplicamos padding;
-    // si NO la encogio (Android 15 edge-to-edge), levantamos el composer exactamente por encima del teclado.
-    const extraKeyboardPadding = keyboardHeight > 0 && osResizedDelta < keyboardHeight * 0.5
-        ? keyboardHeight + 6
+    // Compensa exactamente lo que el SO no haya encogido (funciona en Android 15 edge-to-edge, resize parcial o sin resize)
+    const extraKeyboardPadding = keyboardHeight > 0
+        ? Math.max(0, keyboardHeight - osResizedDelta) + 12
         : 0;
-    const composerBottomPad = keyboardHeight > 0 ? 10 : Math.max(insets.bottom, 10);
+    const composerBottomPad = keyboardHeight > 0 ? 12 : Math.max(insets.bottom, 10);
+    const isSpamBlocked = blockedUntil > Date.now();
 
     const sendQuestion = async (questionText) => {
         const clean = String(questionText || '').trim();
         if (!clean || isTyping) return;
+
+        // Si esta bloqueado por spam (24h), no responde
+        if (blockedUntil > Date.now()) {
+            setInput('');
+            return;
+        }
 
         const now = Date.now();
         const userMsg = { id: `u_${now}`, from: 'user', text: clean, ts: now };
         const afterUser = [...messages, userMsg];
         setMessages(afterUser);
         setInput('');
+
+        // Control anti-spam: mas de 5 spam -> Manguanguas se molesta y bloquea 24 horas
+        if (!awaitingName) {
+            const detectedSpam = isSpamMessage(clean, lastUserTextRef.current, recentSendTsRef.current);
+            recentSendTsRef.current = [...recentSendTsRef.current.filter((t) => now - t < 15000), now];
+            lastUserTextRef.current = clean;
+
+            if (detectedSpam) {
+                const nextSpam = spamCount + 1;
+                setSpamCount(nextSpam);
+
+                if (nextSpam > 5) {
+                    const until = now + SPAM_BLOCK_MS;
+                    setBlockedUntil(until);
+                    try {
+                        await AsyncStorage.setItem(SPAM_STATE_KEY, JSON.stringify({ spamCount: nextSpam, blockedUntil: until }));
+                    } catch {}
+                    const blockMsg = {
+                        id: `b_${Date.now()}`,
+                        from: 'bot',
+                        text: '🚫 Bloqueado por spam.\n\nEnviaste demasiado spam y me molesté. No te responderé durante las próximas 24 horas.',
+                        ts: Date.now(),
+                    };
+                    const afterBot = [...afterUser, blockMsg];
+                    setMessages(afterBot);
+                    persistChat(afterBot, memory);
+                    triggerReplyFeedback();
+                    Keyboard.dismiss();
+                    setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
+                    return;
+                }
+
+                try {
+                    await AsyncStorage.setItem(SPAM_STATE_KEY, JSON.stringify({ spamCount: nextSpam, blockedUntil: 0 }));
+                } catch {}
+
+                if (nextSpam >= 4) {
+                    const warnMsg = {
+                        id: `b_${Date.now()}`,
+                        from: 'bot',
+                        text: `⚠️ Oye${userName ? `, ${userName}` : ''}, baja el spam (${nextSpam}/5). Si pasas de 5 mensajes de spam me molesto y te bloqueo por 24 horas.`,
+                        ts: Date.now(),
+                    };
+                    const afterBot = [...afterUser, warnMsg];
+                    setMessages(afterBot);
+                    persistChat(afterBot, memory);
+                    triggerReplyFeedback();
+                    setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
+                    return;
+                }
+            } else if (spamCount > 0) {
+                const reduced = Math.max(0, spamCount - 1);
+                setSpamCount(reduced);
+                try {
+                    await AsyncStorage.setItem(SPAM_STATE_KEY, JSON.stringify({ spamCount: reduced, blockedUntil: 0 }));
+                } catch {}
+            }
+        }
 
         // Si es el primer inicio esperando nombre o pide cambiar su nombre
         const wantsRename = /^(?:llamame|llámame|cambiame\s+el\s+nombre\s+a|cámbiame\s+el\s+nombre\s+a|mi\s+nombre\s+es)\s+.+/i.test(clean);
@@ -645,37 +762,46 @@ const ManguanguaModal = ({
                         }}
                     />
 
-                    {/* Barra de escritura limpia */}
-                    <View style={[styles.composer, { backgroundColor: surface, borderTopColor: border, paddingBottom: composerBottomPad }]}>
-                        <TextInput
-                            value={input}
-                            onChangeText={setInput}
-                            placeholder="Escribe tu mensaje..."
-                            placeholderTextColor={textSub + '90'}
-                            multiline
-                            maxLength={400}
-                            textAlignVertical="center"
-                            style={[
-                                styles.input,
-                                {
-                                    color: textMain,
-                                    backgroundColor: surfaceAlt,
-                                    borderColor: border,
-                                },
-                            ]}
-                        />
-                        <TouchableOpacity
-                            activeOpacity={0.85}
-                            onPress={() => sendQuestion(input)}
-                            disabled={!input.trim() || isTyping}
-                            style={[
-                                styles.sendBtn,
-                                { backgroundColor: input.trim() && !isTyping ? accent : surfaceAlt },
-                            ]}
-                        >
-                            <Ionicons name="send" size={18} color={input.trim() && !isTyping ? '#090B10' : textSub} />
-                        </TouchableOpacity>
-                    </View>
+                    {/* Barra de escritura limpia o aviso de bloqueo por spam 24h */}
+                    {isSpamBlocked ? (
+                        <View style={[styles.blockedBar, { backgroundColor: surface, borderTopColor: border, paddingBottom: composerBottomPad }]}>
+                            <Ionicons name="ban" size={18} color="#EF4444" />
+                            <Text style={styles.blockedText}>
+                                Bloqueado por spam · Vuelve en {formatRemainingBlock(blockedUntil)}
+                            </Text>
+                        </View>
+                    ) : (
+                        <View style={[styles.composer, { backgroundColor: surface, borderTopColor: border, paddingBottom: composerBottomPad }]}>
+                            <TextInput
+                                value={input}
+                                onChangeText={setInput}
+                                placeholder={awaitingName ? 'Escribe tu nombre...' : 'Escribe tu mensaje...'}
+                                placeholderTextColor={textSub + '90'}
+                                multiline
+                                maxLength={400}
+                                textAlignVertical="center"
+                                style={[
+                                    styles.input,
+                                    {
+                                        color: textMain,
+                                        backgroundColor: surfaceAlt,
+                                        borderColor: border,
+                                    },
+                                ]}
+                            />
+                            <TouchableOpacity
+                                activeOpacity={0.85}
+                                onPress={() => sendQuestion(input)}
+                                disabled={!input.trim() || isTyping}
+                                style={[
+                                    styles.sendBtn,
+                                    { backgroundColor: input.trim() && !isTyping ? accent : surfaceAlt },
+                                ]}
+                            >
+                                <Ionicons name="send" size={18} color={input.trim() && !isTyping ? '#090B10' : textSub} />
+                            </TouchableOpacity>
+                        </View>
+                    )}
                 </View>
             </SafeAreaView>
         </View>
@@ -847,6 +973,20 @@ const styles = StyleSheet.create({
     typingText: {
         fontSize: 12.5,
         fontStyle: 'italic',
+    },
+    blockedBar: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        paddingHorizontal: 16,
+        paddingTop: 14,
+        borderTopWidth: 1,
+    },
+    blockedText: {
+        color: '#FCA5A5',
+        fontSize: 13,
+        fontWeight: '800',
     },
     composer: {
         flexDirection: 'row',
