@@ -392,8 +392,12 @@
         }
 
         .uptodown-btn img {
-            max-height: 36px;
+            max-height: 44px;
+            max-width: 150px;
             width: auto;
+            height: auto;
+            object-fit: contain;
+            flex-shrink: 0;
         }
 
         .trust-row {
@@ -877,12 +881,12 @@
                 <span>App oficial gratuita · Instalación directa</span>
             </div>
 
-            <a href="/api/download-uptodown" class="uptodown-btn" target="_blank" rel="noopener" onclick="window.trackEvent && window.trackEvent('click_uptodown', { method: 'uptodown' })">
+            <a href="/api/download-uptodown" class="uptodown-btn" title="Download La Tasa - Dólar en Venezuela" target="_blank" rel="noopener" onclick="window.trackEvent && window.trackEvent('click_uptodown', { method: 'uptodown' })">
                 <div class="uptodown-text">
                     <div class="uptodown-label">Tienda verificada</div>
                     <div class="uptodown-title">O descárgala en Uptodown</div>
                 </div>
-                <img src="https://stc.utdstc.com/img/mediakit/download-gio-small.png" alt="Descargar en Uptodown">
+                <img src="https://stc.utdstc.com/img/mediakit/certified-free.png" alt="Download La Tasa - Dólar en Venezuela">
             </a>
 
             <div class="trust-row">
