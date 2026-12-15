@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Animated, Vibration } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Animated, Vibration, Linking, Share } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
 
 const LIKE_API_URL = 'https://tasas-backend.onrender.com/api/app-like';
+const UPTODOWN_SHARE_URL = 'https://la-tasa-dolar-en-venezuela.uptodown.com/android';
 const DEVICE_ID_KEY = 'latasa_device_id_v1';
 const LIKED_FLAG_KEY = 'latasa_app_liked_v1';
 
@@ -88,42 +89,75 @@ const AppLikeCard = ({ activeColors, theme }) => {
         }
     };
 
+    const handleShareWhatsApp = async () => {
+        const msg = `📲 ¡Te recomiendo *La Tasa - Venezuela*! Dólar BCV oficial, Euro, Binance P2P en vivo, calculadora rápida y Manguanguas IA.\n\nDescárgala gratis para Android en Uptodown:\n${UPTODOWN_SHARE_URL}`;
+        const waUrl = `whatsapp://send?text=${encodeURIComponent(msg)}`;
+        const waWebUrl = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+        try {
+            const canOpen = await Linking.canOpenURL(waUrl);
+            if (canOpen) {
+                await Linking.openURL(waUrl);
+                return;
+            }
+            await Linking.openURL(waWebUrl);
+        } catch {
+            try {
+                await Share.share({ message: msg });
+            } catch {}
+        }
+    };
+
     return (
-        <View style={[styles.card, { backgroundColor: surface, borderColor: liked ? '#F43F5E45' : border }]}>
+        <View style={[styles.card, { backgroundColor: surface, borderColor: liked ? 'rgba(34, 197, 94, 0.35)' : border }]}>
             <View style={{ flex: 1, gap: 3 }}>
                 <Text style={[styles.title, { color: textMain }]}>
                     {liked ? '¡Gracias por tu like! 💙' : '¿Te gusta La Tasa?'}
                 </Text>
                 <Text style={[styles.sub, { color: textSub }]}>
                     {liked
-                        ? 'Tu apoyo nos ayuda a seguir mejorando cada día.'
+                        ? 'Compártela con tus amigos por WhatsApp.'
                         : 'Si te ayuda en tu día a día, déjanos tu like.'}
                 </Text>
             </View>
 
-            <TouchableOpacity
-                activeOpacity={liked ? 1 : 0.82}
-                disabled={liked || sending}
-                onPress={handleLike}
-                style={[
-                    styles.likeBtn,
-                    {
-                        backgroundColor: liked ? 'rgba(244, 63, 94, 0.16)' : accent,
-                        borderColor: liked ? 'rgba(244, 63, 94, 0.45)' : accent,
-                    },
-                ]}
-            >
-                <Animated.View style={{ transform: [{ scale: heartScale }] }}>
-                    <Ionicons
-                        name={liked ? 'heart' : 'heart-outline'}
-                        size={18}
-                        color={liked ? '#F43F5E' : '#FFFFFF'}
-                    />
-                </Animated.View>
-                <Text style={[styles.likeBtnText, { color: liked ? '#F43F5E' : '#FFFFFF' }]}>
-                    {liked ? '¡Gracias!' : 'Me gusta'}
-                </Text>
-            </TouchableOpacity>
+            {liked ? (
+                <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={handleShareWhatsApp}
+                    style={[
+                        styles.likeBtn,
+                        {
+                            backgroundColor: '#22C55E',
+                            borderColor: '#22C55E',
+                        },
+                    ]}
+                >
+                    <Ionicons name="logo-whatsapp" size={17} color="#06120B" />
+                    <Text style={[styles.likeBtnText, { color: '#06120B' }]}>
+                        Compartir App
+                    </Text>
+                </TouchableOpacity>
+            ) : (
+                <TouchableOpacity
+                    activeOpacity={0.82}
+                    disabled={sending}
+                    onPress={handleLike}
+                    style={[
+                        styles.likeBtn,
+                        {
+                            backgroundColor: accent,
+                            borderColor: accent,
+                        },
+                    ]}
+                >
+                    <Animated.View style={{ transform: [{ scale: heartScale }] }}>
+                        <Ionicons name="heart-outline" size={18} color="#FFFFFF" />
+                    </Animated.View>
+                    <Text style={[styles.likeBtnText, { color: '#FFFFFF' }]}>
+                        Me gusta
+                    </Text>
+                </TouchableOpacity>
+            )}
         </View>
     );
 };

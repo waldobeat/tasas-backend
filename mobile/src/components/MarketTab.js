@@ -261,10 +261,19 @@ const MarketTab = ({
 
             <AppLikeCard activeColors={activeColors} theme={theme} />
 
-            <TouchableOpacity onPress={() => Linking.openURL('https://www.bcv.org.ve')} style={styles.sourceWrap}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 }}>
+            <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => Linking.openURL('https://www.bcv.org.ve')}
+                style={styles.sourceWrap}
+            >
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 10 }}>
                     <BrandLogo size={18} radius={5} />
-                    <Text style={[styles.sourceText, { color: textSub }]}>La Tasa · Datos oficiales de bcv.org.ve</Text>
+                    <Text style={[styles.sourceText, { color: textSub, textAlign: 'center', flexShrink: 1, lineHeight: 16 }]}>
+                        La Tasa - Muestra y Mostrará siempre datos oficiales del Banco Central de Venezuela ·{' '}
+                        <Text style={{ color: accent, fontWeight: '700', textDecorationLine: 'underline' }}>
+                            consultar aquí en bcv.org.ve
+                        </Text>
+                    </Text>
                 </View>
             </TouchableOpacity>
         </View>

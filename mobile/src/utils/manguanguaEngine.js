@@ -790,6 +790,12 @@ export function askManguanguaLocal(rawQuestion, context = {}) {
         };
     }
 
+    if (/(quien.*hizo|quien.*creo|creador|desarrollador|cafesito|autor|dueño|dueno|terminos|privacidad|legal|oficial)/.test(q)) {
+        return {
+            text: 'La Tasa - Venezuela (y yo, Manguanguas) fue creada por CafesitoXpressVE de CAFESITOXPRESSVE GROUP, un desarrollador anónimo venezolano especializado en Inteligencia Artificial (IA).\n\n• Datos oficiales: La Tasa muestra y mostrará siempre datos oficiales del Banco Central de Venezuela (bcv.org.ve) y referencias de Binance P2P.\n• Privacidad: Es 100% gratuita e informativa, no pide datos bancarios y tus chats son privados en tu dispositivo.',
+        };
+    }
+
     if (/(actualizar|actualizacion|version|descargar|apk)/.test(q)) {
         return {
             text: 'La Tasa busca y aplica actualizaciones automáticamente al abrirse. También puedes comprobar manualmente en Ajustes (⋯) → Buscar actualización.',

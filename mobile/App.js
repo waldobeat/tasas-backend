@@ -563,16 +563,8 @@ export default function App() {
           changeTheme={changeTheme}
           theme={currentTheme}
           onOpenPrivacy={() => setShowPrivacy(true)}
-          onOpenGuide={() => setShowGuide(true)}
           onOpenAlerts={() => setActiveTab('alerts')}
           onCheckUpdates={() => checkAndFetchOTA(true)}
-        />
-
-        <AppGuideModal
-          visible={showGuide}
-          onClose={handleCloseGuide}
-          activeColors={activeColors}
-          theme={currentTheme}
         />
 
         <ChristmasModeModal
