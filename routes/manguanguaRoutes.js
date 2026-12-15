@@ -119,9 +119,9 @@ router.post('/manguangua', async (req, res) => {
 
         const candidateModels = [
             (process.env.GEMINI_MODEL || '').trim(),
-            'gemini-3.5-flash-lite',
             'gemini-2.5-flash-lite',
-            'gemini-2.5-flash'
+            'gemini-2.0-flash',
+            'gemini-3.5-flash-lite'
         ].filter(Boolean);
 
         let response = null;
@@ -130,8 +130,8 @@ router.post('/manguangua', async (req, res) => {
             const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
             const isGemini3 = /gemini-3/i.test(modelName);
             const genCfg = isGemini3
-                ? { temperature: 0.65, maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: 'minimal' } }
-                : { temperature: 0.65, maxOutputTokens: 1024, thinkingConfig: { thinkingBudget: 0 } };
+                ? { temperature: 0.7, maxOutputTokens: 1200, thinkingConfig: { thinkingLevel: 'minimal' } }
+                : { temperature: 0.7, maxOutputTokens: 900 };
             try {
                 response = await axios.post(
                     endpoint,
@@ -140,32 +140,15 @@ router.post('/manguangua', async (req, res) => {
                         contents,
                         generationConfig: genCfg
                     },
-                    { timeout: 14000 }
+                    { timeout: 12000 }
                 );
                 break;
             } catch (e) {
                 const status = e.response?.status;
                 const msg = e.response?.data?.error?.message || e.message;
                 lastDiag = `${modelName}:${status || 'err'}:${String(msg).slice(0, 90)}`;
-                if (status === 400) {
-                    try {
-                        response = await axios.post(
-                            endpoint,
-                            {
-                                system_instruction: { parts: [{ text: systemInstruction }] },
-                                contents,
-                                generationConfig: { temperature: 0.65, maxOutputTokens: 2048 }
-                            },
-                            { timeout: 14000 }
-                        );
-                        break;
-                    } catch (e2) {
-                        lastDiag = `${modelName}-retry:${e2.response?.status || 'err'}:${String(e2.response?.data?.error?.message || e2.message).slice(0, 90)}`;
-                        continue;
-                    }
-                }
                 console.warn(`⚠️ Manguanguas ${lastDiag}`);
-                if (status === 404 || status === 429) continue;
+                if (status === 404 || status === 429 || status === 400 || e.code === 'ECONNABORTED') continue;
                 throw e;
             }
         }
