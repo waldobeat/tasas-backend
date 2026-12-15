@@ -258,6 +258,7 @@ export default function App() {
     let prevAppState = AppState.currentState;
     const appStateSub = AppState.addEventListener('change', (nextState) => {
       if (prevAppState && /inactive|background/.test(prevAppState) && nextState === 'active') {
+        setActiveTab('market');
         checkAndFetchOTA(false);
       }
       prevAppState = nextState;
@@ -301,8 +302,8 @@ export default function App() {
       onRefresh?.();
       if (type === 'app_update') {
         checkAndFetchOTA(true);
-      } else if (type === 'bcv_usd' || type === 'bcv_eur' || type === 'binance_p2p') {
-        setActiveTab('alerts');
+      } else {
+        setActiveTab('market');
       }
     };
 

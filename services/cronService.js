@@ -160,24 +160,8 @@ const checkAndLogRate = async (forceBCV = false) => {
                 }, { tagKey: 'alert_eur', accentColor: 'FFFB923C' });
             }
 
-            // 3) Push: Binance P2P (with anti-spam threshold & cooldown)
-            if (binanceChanged && lastBinanceRate > 0) {
-                const diffAbs = Math.abs(newBinanceRate - lastBinanceRate);
-                const diffPct = (diffAbs / lastBinanceRate) * 100;
-                const cooldownPassed = (Date.now() - lastBinancePushAt) >= BINANCE_PUSH_COOLDOWN_MS;
-
-                if ((diffAbs >= BINANCE_PUSH_MIN_DIFF || diffPct >= BINANCE_PUSH_MIN_PCT) && cooldownPassed) {
-                    lastBinancePushAt = Date.now();
-                    const title = "🟡 ¡Ha cambiado Binance P2P!";
-                    const body = `Nuevo promedio USDT: ${formatVe(newBinanceRate)} Bs${formatDelta(newBinanceRate, lastBinanceRate)}`;
-                    await broadcastNotification(title, body, {
-                        type: 'binance_p2p',
-                        currency: 'USDT',
-                        rate: newBinanceRate,
-                        prevRate: lastBinanceRate
-                    }, { tagKey: 'alert_binance', accentColor: 'FFF0B90B' });
-                }
-            } else if (binanceChanged && lastBinanceRate === 0) {
+            // 3) Binance P2P se actualiza silenciosamente (sin notificaciones push para evitar spam)
+            if (binanceChanged) {
                 lastBinancePushAt = Date.now();
             }
         } else {
