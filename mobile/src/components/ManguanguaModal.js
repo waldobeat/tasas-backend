@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
-    Modal,
     View,
     Text,
     Image,
@@ -14,6 +13,7 @@ import {
     Vibration,
     Share,
     AppState,
+    BackHandler,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as WebBrowser from 'expo-web-browser';
@@ -171,6 +171,7 @@ const ManguanguaModal = ({
     useEffect(() => {
         if (!visible) {
             setKeyboardHeight(0);
+            fullHeightRef.current = 0;
             return;
         }
         const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -184,12 +185,18 @@ const ManguanguaModal = ({
         const subHide = Keyboard.addListener(hideEvent, () => {
             setKeyboardHeight(0);
         });
+        const subBack = BackHandler.addEventListener('hardwareBackPress', () => {
+            Keyboard.dismiss();
+            onClose?.();
+            return true;
+        });
 
         return () => {
             subShow.remove();
             subHide.remove();
+            subBack.remove();
         };
-    }, [visible]);
+    }, [visible, onClose]);
 
     const handleRootLayout = (e) => {
         const h = e.nativeEvent.layout.height;
@@ -202,9 +209,12 @@ const ManguanguaModal = ({
     const osResizedDelta = fullHeightRef.current > 0 && layoutHeight > 0
         ? fullHeightRef.current - layoutHeight
         : 0;
-    const extraKeyboardPadding = keyboardHeight > 0 && osResizedDelta < keyboardHeight * 0.45
-        ? Math.max(0, keyboardHeight - insets.bottom)
+    // Si Android ya encogio la ventana con adjustResize, no duplicamos padding;
+    // si NO la encogio (Android 15 edge-to-edge), levantamos el composer exactamente por encima del teclado.
+    const extraKeyboardPadding = keyboardHeight > 0 && osResizedDelta < keyboardHeight * 0.5
+        ? keyboardHeight + 6
         : 0;
+    const composerBottomPad = keyboardHeight > 0 ? 10 : Math.max(insets.bottom, 10);
 
     const sendQuestion = async (questionText) => {
         const clean = String(questionText || '').trim();
@@ -411,18 +421,13 @@ const ManguanguaModal = ({
         }
     };
 
+    if (!visible) return null;
+
     return (
-        <Modal
-            visible={visible}
-            animationType="slide"
-            presentationStyle="fullScreen"
-            statusBarTranslucent={false}
-            onRequestClose={onClose}
-        >
+        <View style={[styles.fullScreenOverlay, { backgroundColor: bg }]} onLayout={handleRootLayout}>
             <SafeAreaView
                 style={[styles.safe, { backgroundColor: bg }]}
-                edges={['top', 'bottom']}
-                onLayout={handleRootLayout}
+                edges={['top']}
             >
                 <StatusBar barStyle={activeColors?.isDark === false ? 'dark-content' : 'light-content'} />
 
@@ -557,7 +562,7 @@ const ManguanguaModal = ({
                     />
 
                     {/* Barra de escritura limpia */}
-                    <View style={[styles.composer, { backgroundColor: surface, borderTopColor: border }]}>
+                    <View style={[styles.composer, { backgroundColor: surface, borderTopColor: border, paddingBottom: composerBottomPad }]}>
                         <TextInput
                             value={input}
                             onChangeText={setInput}
@@ -589,11 +594,16 @@ const ManguanguaModal = ({
                     </View>
                 </View>
             </SafeAreaView>
-        </Modal>
+        </View>
     );
 };
 
 const styles = StyleSheet.create({
+    fullScreenOverlay: {
+        ...StyleSheet.absoluteFillObject,
+        zIndex: 999,
+        elevation: 30,
+    },
     safe: {
         flex: 1,
     },
