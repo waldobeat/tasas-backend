@@ -125,6 +125,7 @@ router.post('/manguangua', async (req, res) => {
         ].filter(Boolean);
 
         let response = null;
+        let lastDiag = '';
         for (const modelName of candidateModels) {
             const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
             const isGemini3 = /gemini-3/i.test(modelName);
@@ -144,8 +145,9 @@ router.post('/manguangua', async (req, res) => {
                 break;
             } catch (e) {
                 const status = e.response?.status;
+                const msg = e.response?.data?.error?.message || e.message;
+                lastDiag = `${modelName}:${status || 'err'}:${String(msg).slice(0, 90)}`;
                 if (status === 400) {
-                    // Reintentar el mismo modelo sin thinkingConfig si el modelo no soporta ese parametro
                     try {
                         response = await axios.post(
                             endpoint,
@@ -158,30 +160,36 @@ router.post('/manguangua', async (req, res) => {
                         );
                         break;
                     } catch (e2) {
-                        console.warn(`⚠️ Manguanguas retry ${modelName} falló:`, e2.response?.status || e2.message);
+                        lastDiag = `${modelName}-retry:${e2.response?.status || 'err'}:${String(e2.response?.data?.error?.message || e2.message).slice(0, 90)}`;
                         continue;
                     }
                 }
-                console.warn(`⚠️ Manguanguas modelo ${modelName} falló (${status || e.message}):`, JSON.stringify(e.response?.data?.error?.message || '').slice(0, 180));
-                if (status === 404) continue;
+                console.warn(`⚠️ Manguanguas ${lastDiag}`);
+                if (status === 404 || status === 429) continue;
                 throw e;
             }
         }
         if (!response) {
-            return res.json({ ok: false, fallback: true });
+            return res.json({ ok: false, fallback: true, diag: lastDiag });
         }
 
-        const reply = response.data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+        const parts = response.data?.candidates?.[0]?.content?.parts || [];
+        const reply = parts
+            .filter((p) => p && !p.thought && typeof p.text === 'string')
+            .map((p) => p.text)
+            .join('')
+            .trim();
         if (!reply) {
-            return res.json({ ok: false, fallback: true });
+            return res.json({ ok: false, fallback: true, diag: 'empty_parts' });
         }
 
         // Limpiar posible markdown excesivo (** o *) para lectura limpia en chat movil
         const cleanReply = reply.replace(/\*\*(.*?)\*\*/g, '$1').replace(/^\*\s+/gm, '• ');
         return res.json({ ok: true, reply: cleanReply, engine: 'gemini' });
     } catch (err) {
-        console.warn('⚠️ Manguangua Gemini fallback:', err.response?.status || err.message);
-        return res.json({ ok: false, fallback: true });
+        const diag = `${err.response?.status || 'err'}:${String(err.response?.data?.error?.message || err.message).slice(0, 120)}`;
+        console.warn('⚠️ Manguangua Gemini fallback:', diag);
+        return res.json({ ok: false, fallback: true, diag });
     }
 });
 
