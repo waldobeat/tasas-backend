@@ -42,7 +42,7 @@ const PrivacyModal = ({ visible, onClose, onAccept, theme }) => {
                         contentContainerStyle={styles.scrollContent}
                     >
                         <Text style={[styles.introText, { color: theme.secondary }]}>
-                            Bienvenido a <Text style={{ fontWeight: '700', color: theme.textDark }}>cafesitoXpressVE</Text>.
+                            Bienvenido a <Text style={{ fontWeight: '700', color: theme.textDark }}>cafecitoXpressVE</Text>.
                             El presente documento detalla el marco legal y de privacidad que rige el uso de nuestra plataforma informativa.
                         </Text>
 
@@ -55,7 +55,7 @@ const PrivacyModal = ({ visible, onClose, onAccept, theme }) => {
                         <InfoRow
                             icon="briefcase-outline"
                             title="Limitación de Servicios"
-                            text="cafesitoXpressVE no es una entidad financiera. No realizamos operaciones de cambio, captación de fondos ni intermediación bursátil bajo ningún concepto."
+                            text="cafecitoXpressVE no es una entidad financiera. No realizamos operaciones de cambio, captación de fondos ni intermediación bursátil bajo ningún concepto."
                         />
 
                         <InfoRow
@@ -92,7 +92,7 @@ const PrivacyModal = ({ visible, onClose, onAccept, theme }) => {
                             <Text style={styles.acceptBtnText}>Entendido y Aceptar</Text>
                         </TouchableOpacity>
                         <Text style={[styles.legalNote, { color: theme.secondary }]}>
-                            © 2026 cafesitoXpressVE Group • Soporte Técnico
+                            © 2026 cafecitoXpressVE Group • Soporte Técnico
                         </Text>
                     </View>
                 </View>
