@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /stats
+Disallow: /admin
+Disallow: /scan-debt
+
+Sitemap: https://tasas-backend.onrender.com/sitemap.xml
