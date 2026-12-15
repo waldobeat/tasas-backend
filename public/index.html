@@ -1099,6 +1099,21 @@
             } catch {}
         }
 
+        let videoPlaySent = false;
+        function trackVideoPlayOnce() {
+            if (videoPlaySent) return;
+            videoPlaySent = true;
+            try {
+                const visitorId = getOrCreateVisitorId();
+                fetch('/api/track', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ source: 'video', visitorId }),
+                    keepalive: true
+                }).catch(() => {});
+            } catch {}
+        }
+
         // --- INTRO VIDEO AD CONTROLLER ---
         let promoSkipTimer = null;
         let promoCanClose = false;
@@ -1230,6 +1245,10 @@
             const video = document.getElementById('promoVideo');
             const bar = document.getElementById('promoProgressBar');
             if (!video) return;
+
+            video.addEventListener('play', () => {
+                trackVideoPlayOnce();
+            });
 
             video.addEventListener('timeupdate', () => {
                 if (video.duration && Number.isFinite(video.duration) && bar) {

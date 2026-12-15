@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 let firebaseAppSdk = null;
 let firebaseDbSdk = null;
@@ -155,6 +156,7 @@ function readLocalStats() {
         uptodown_clicks: 0,
         web_visits: 0,
         web_unique_visitors: 0,
+        video_plays: 0,
         app_opens: 0,
         app_unique_devices: 0,
         app_likes: 0
@@ -259,29 +261,141 @@ async function trackDownload(channel = 'apk') {
     }
 }
 
-async function trackWebVisit({ visitorId } = {}) {
-    incrementLocalField('web_visits');
-    invalidateCache();
+const localSeenToday = new Set();
 
-    const database = initFirebase();
-    if (!database || !firebaseDbSdk) return { tracked: 'local' };
+function buildEntityKey(ipHash, visitorId) {
+    // Priorizar IP hasheada para que recargar (incluso en incognito) no infle visitas
+    if (ipHash) return `ip_${sanitizeKey(ipHash)}`;
+    if (visitorId) return `vid_${sanitizeKey(visitorId)}`;
+    return '';
+}
 
+async function trackWebVisit({ visitorId, ipHash } = {}) {
     const today = getCaracasDateKey();
+    const entityKey = buildEntityKey(ipHash, visitorId);
+    const database = initFirebase();
+
+    if (!database || !firebaseDbSdk) {
+        const memKey = `web_${today}_${entityKey || 'anon'}`;
+        if (localSeenToday.has(memKey)) {
+            return { tracked: 'local', deduplicated: true };
+        }
+        localSeenToday.add(memKey);
+        incrementLocalField('web_visits');
+        invalidateCache();
+        return { tracked: 'local', deduplicated: false };
+    }
+
+    const nowIso = new Date().toISOString();
     const inc = firebaseDbSdk.ServerValue.increment(1);
 
     try {
-        await database.ref('stats').update({
-            'totals/web_visits': inc,
-            [`daily/${today}/web_visits`]: inc,
-            lastUpdated: new Date().toISOString()
+        if (!entityKey) {
+            await database.ref('stats').update({
+                'totals/web_visits': inc,
+                [`daily/${today}/web_visits`]: inc,
+                lastUpdated: nowIso
+            });
+            invalidateCache();
+            return { tracked: 'firebase', deduplicated: false };
+        }
+
+        const entityRef = database.ref(`stats/visitors/web/${entityKey}`);
+        let isNewOverall = false;
+        let isNewToday = false;
+
+        const tx = await entityRef.transaction((current) => {
+            if (!current) {
+                isNewOverall = true;
+                isNewToday = true;
+                return { firstSeen: nowIso, lastSeen: nowIso, lastDay: today, count: 1 };
+            }
+            isNewOverall = false;
+            isNewToday = current.lastDay !== today;
+            return {
+                ...current,
+                lastSeen: nowIso,
+                lastDay: today,
+                count: (current.count || 0) + 1
+            };
         });
 
-        if (visitorId) {
-            await trackUniqueEntity('web', visitorId, 'web_unique_visitors');
+        // Solo sumar visita web 1 vez por dispositivo/IP al dia (recargar la pagina NO suma)
+        if (tx.committed && isNewToday) {
+            const updates = {
+                'totals/web_visits': inc,
+                [`daily/${today}/web_visits`]: inc,
+                lastUpdated: nowIso
+            };
+            if (isNewOverall) {
+                updates['totals/web_unique_visitors'] = inc;
+                updates[`daily/${today}/web_unique_visitors`] = inc;
+            }
+            await database.ref('stats').update(updates);
+            incrementLocalField('web_visits');
+            invalidateCache();
+            return { tracked: 'firebase', deduplicated: false };
         }
-        return { tracked: 'firebase' };
+
+        return { tracked: 'firebase', deduplicated: true };
     } catch (err) {
         console.error('❌ Error registrando visita web en Firebase:', err.message);
+        return { tracked: 'local', error: err.message };
+    }
+}
+
+async function trackVideoPlay({ visitorId, ipHash } = {}) {
+    const today = getCaracasDateKey();
+    const entityKey = buildEntityKey(ipHash, visitorId);
+    const database = initFirebase();
+
+    if (!database || !firebaseDbSdk) {
+        const memKey = `video_${today}_${entityKey || 'anon'}`;
+        if (localSeenToday.has(memKey)) {
+            return { tracked: 'local', deduplicated: true };
+        }
+        localSeenToday.add(memKey);
+        incrementLocalField('video_plays');
+        invalidateCache();
+        return { tracked: 'local', deduplicated: false };
+    }
+
+    const nowIso = new Date().toISOString();
+    const inc = firebaseDbSdk.ServerValue.increment(1);
+
+    try {
+        const key = entityKey || `anon_${Date.now()}`;
+        const entityRef = database.ref(`stats/visitors/video/${key}`);
+        let isNewToday = false;
+
+        const tx = await entityRef.transaction((current) => {
+            if (!current) {
+                isNewToday = true;
+                return { firstSeen: nowIso, lastSeen: nowIso, lastDay: today, count: 1 };
+            }
+            isNewToday = current.lastDay !== today;
+            return {
+                ...current,
+                lastSeen: nowIso,
+                lastDay: today,
+                count: (current.count || 0) + 1
+            };
+        });
+
+        if (tx.committed && isNewToday) {
+            await database.ref('stats').update({
+                'totals/video_plays': inc,
+                [`daily/${today}/video_plays`]: inc,
+                lastUpdated: nowIso
+            });
+            incrementLocalField('video_plays');
+            invalidateCache();
+            return { tracked: 'firebase', deduplicated: false };
+        }
+
+        return { tracked: 'firebase', deduplicated: true };
+    } catch (err) {
+        console.error('❌ Error registrando reproducción de video en Firebase:', err.message);
         return { tracked: 'local', error: err.message };
     }
 }
@@ -408,6 +522,7 @@ async function getAdminStats(days = 30) {
         totals: {
             web_visits: rawTotals.web_visits || 0,
             web_unique_visitors: rawTotals.web_unique_visitors || 0,
+            video_plays: rawTotals.video_plays || 0,
             apk_downloads: apkDownloads,
             uptodown_clicks: uptodownClicks,
             total_downloads: apkDownloads + uptodownClicks,
@@ -418,6 +533,7 @@ async function getAdminStats(days = 30) {
         today: daily[todayKey] || {
             web_visits: 0,
             web_unique_visitors: 0,
+            video_plays: 0,
             apk_downloads: 0,
             uptodown_clicks: 0,
             app_opens: 0,
@@ -496,14 +612,50 @@ async function trackAppLike(deviceId) {
     };
 }
 
+async function resetAllStats() {
+    localSeenToday.clear();
+    localLikedDevices.clear();
+    invalidateCache();
+
+    const emptyLocal = {
+        apk_downloads: 0,
+        uptodown_clicks: 0,
+        web_visits: 0,
+        web_unique_visitors: 0,
+        video_plays: 0,
+        app_opens: 0,
+        app_unique_devices: 0,
+        app_likes: 0
+    };
+    try {
+        fs.writeFileSync(STATS_FILE, JSON.stringify(emptyLocal, null, 2));
+    } catch {}
+
+    const database = initFirebase();
+    if (database) {
+        await database.ref('stats').set({
+            totals: emptyLocal,
+            daily: {},
+            visitors: {},
+            likedDevices: {},
+            lastUpdated: new Date().toISOString(),
+            resetAt: new Date().toISOString()
+        });
+    }
+
+    return { ok: true, resetAt: new Date().toISOString(), firebaseConnected: Boolean(database) };
+}
+
 module.exports = {
     initFirebase,
     getDatabaseInstance: () => initFirebase(),
     trackDownload,
     trackWebVisit,
+    trackVideoPlay,
     trackAppOpen,
     getAppLikes,
     trackAppLike,
+    resetAllStats,
     getPublicStats,
     getAdminStats,
     isFirebaseConnected: () => firebaseConnected

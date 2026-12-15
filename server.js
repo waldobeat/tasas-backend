@@ -3,6 +3,7 @@ const cors = require('cors');
 const fs = require('fs');
 const path = require('path');
 const dns = require('dns');
+const crypto = require('crypto');
 try {
     dns.setServers(['8.8.8.8', '8.8.4.4']);
 } catch (e) {
@@ -26,9 +27,11 @@ const {
     initFirebase,
     trackDownload,
     trackWebVisit,
+    trackVideoPlay,
     trackAppOpen,
     getAppLikes,
     trackAppLike,
+    resetAllStats,
     getPublicStats,
     getAdminStats,
     isFirebaseConnected
@@ -154,13 +157,32 @@ app.get('/api/download-uptodown', async (req, res) => {
     res.redirect(UPTODOWN_URL);
 });
 
-// Web & Mobile visit/open tracking endpoint (Firebase Realtime Database)
+function getClientIpHash(req) {
+    try {
+        const forwarded = req.headers['x-forwarded-for'];
+        const rawIp = Array.isArray(forwarded)
+            ? forwarded[0]
+            : String(forwarded || req.ip || req.socket?.remoteAddress || '').split(',')[0].trim();
+        if (!rawIp) return '';
+        return crypto.createHash('sha256').update(rawIp).digest('hex').slice(0, 20);
+    } catch {
+        return '';
+    }
+}
+
+// Web & Mobile visit/video/open tracking endpoint (deduplicated by IP/device)
 app.post('/api/track', async (req, res) => {
     try {
         const { source, visitorId, deviceId, platform, appVersion } = req.body || {};
+        const ipHash = getClientIpHash(req);
 
         if (source === 'web') {
-            const result = await trackWebVisit({ visitorId });
+            const result = await trackWebVisit({ visitorId, ipHash });
+            return res.json({ ok: true, ...result });
+        }
+
+        if (source === 'video') {
+            const result = await trackVideoPlay({ visitorId, ipHash });
             return res.json({ ok: true, ...result });
         }
 
@@ -169,7 +191,7 @@ app.post('/api/track', async (req, res) => {
             return res.json({ ok: true, ...result });
         }
 
-        return res.status(400).json({ error: 'Invalid source (expected "web" or "app")' });
+        return res.status(400).json({ error: 'Invalid source (expected "web", "video" or "app")' });
     } catch (error) {
         console.error('Error in /api/track:', error);
         res.status(500).json({ error: 'Error tracking event' });
@@ -201,6 +223,22 @@ app.get('/api/admin/stats', async (req, res) => {
     } catch (error) {
         console.error('Error in /api/admin/stats:', error);
         res.status(500).json({ error: 'Error fetching admin stats' });
+    }
+});
+
+// Admin reset all stats endpoint (protected by ADMIN_KEY)
+app.post('/api/admin/reset-stats', async (req, res) => {
+    try {
+        const adminKey = process.env.ADMIN_KEY;
+        const providedKey = req.headers['x-admin-key'] || req.query.key;
+        if (adminKey && providedKey !== adminKey) {
+            return res.status(401).json({ ok: false, error: 'No autorizado' });
+        }
+        const result = await resetAllStats();
+        res.json(result);
+    } catch (error) {
+        console.error('Error in /api/admin/reset-stats:', error);
+        res.status(500).json({ ok: false, error: error.message });
     }
 });
 

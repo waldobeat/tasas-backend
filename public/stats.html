@@ -847,6 +847,10 @@
                     <i class="fas fa-sync-alt" id="refreshIcon"></i>
                     <span>Actualizar</span>
                 </button>
+                <button class="btn btn-danger" onclick="resetStatsConfirm()" title="Reiniciar todas las estadísticas a 0">
+                    <i class="fas fa-trash-restore"></i>
+                    <span>Reiniciar</span>
+                </button>
                 <button class="btn btn-danger" onclick="logout()" title="Cerrar sesión">
                     <i class="fas fa-sign-out-alt"></i>
                 </button>
@@ -922,6 +926,20 @@
                 <div class="kpi-footer">
                     <span>1 like único por dispositivo</span>
                     <span class="today-chip">Privado</span>
+                </div>
+            </article>
+
+            <article class="kpi-card">
+                <div class="kpi-head">
+                    <span class="kpi-label">Reproducciones Video</span>
+                    <div class="kpi-icon" style="background: rgba(56, 189, 248, 0.16); color: #38BDF8;">
+                        <i class="fas fa-play-circle"></i>
+                    </div>
+                </div>
+                <div class="kpi-value" style="color: #38BDF8;" id="kpiVideoPlays">0</div>
+                <div class="kpi-footer">
+                    <span>Únicas por IP / dispositivo</span>
+                    <span class="today-chip" id="kpiVideoToday">+0 hoy</span>
                 </div>
             </article>
         </section>
@@ -1155,6 +1173,24 @@
             }
         }
 
+        async function resetStatsConfirm() {
+            if (!confirm('¿Seguro que deseas reiniciar TODAS las estadísticas a cero?')) return;
+            try {
+                const res = await fetch('/api/admin/reset-stats', {
+                    method: 'POST',
+                    headers: { 'x-admin-key': adminKey }
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) {
+                    alert(data.error || 'No se pudo reiniciar.');
+                    return;
+                }
+                await loadStats(true);
+            } catch (err) {
+                alert('Error de conexión al reiniciar.');
+            }
+        }
+
         function logout() {
             localStorage.removeItem(STORAGE_KEY);
             sessionStorage.removeItem(STORAGE_KEY);
@@ -1275,6 +1311,10 @@
             document.getElementById('kpiTodayDate').textContent = d.todayKey || '--';
             const appLikesEl = document.getElementById('kpiAppLikes');
             if (appLikesEl) appLikesEl.textContent = fmt(totals.app_likes || 0);
+            const videoPlaysEl = document.getElementById('kpiVideoPlays');
+            if (videoPlaysEl) videoPlaysEl.textContent = fmt(totals.video_plays || 0);
+            const videoTodayEl = document.getElementById('kpiVideoToday');
+            if (videoTodayEl) videoTodayEl.textContent = `+${fmt(today.video_plays || 0)} hoy`;
 
             renderBreakdown(totals, today, d.todayKey);
             renderChart();
