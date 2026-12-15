@@ -505,19 +505,6 @@ export default function App() {
                   />
                 )}
 
-                {activeTab === 'finance' && (
-                  <FinanceTab
-                    rates={rates}
-                    activeColors={activeColors}
-                    theme={currentTheme}
-                    refreshKey={financeRefreshKey}
-                    onOpenManguangua={() => {
-                      setShowManguanguaGreeting(false);
-                      setShowManguangua(true);
-                    }}
-                  />
-                )}
-
                 {activeTab === 'charts' && (
                   <ChartsTab history={history} activeColors={activeColors} />
                 )}
@@ -541,8 +528,7 @@ export default function App() {
           </ScrollView>
         </SafeAreaView>
 
-        {/* Boton flotante con avatar caricatura de Manguangua IA (oculto en Finanzas donde ya tiene su boton integrado) */}
-        {activeTab !== 'finance' && (
+        {/* Boton flotante con avatar caricatura de Manguangua IA */}
         <View style={styles.manguanguaFabWrap} pointerEvents="box-none">
           {showManguanguaGreeting && (
             <View
@@ -597,7 +583,6 @@ export default function App() {
             <View style={[styles.manguanguaDot, { borderColor: activeColors.bg || '#090B10' }]} />
           </TouchableOpacity>
         </View>
-        )}
 
         <ManguanguaModal
           visible={showManguangua}
@@ -647,13 +632,6 @@ export default function App() {
           onSelectMode={handleSelectChristmasMode}
           onKeepAsIs={handleKeepNormalMode}
           activeColors={activeColors}
-        />
-
-        <FinanceComingSoonModal
-          visible={showFinancePromo && !showPrivacy && !showChristmasPrompt && !showNativeUpdate}
-          onClose={handleCloseFinancePromo}
-          activeColors={activeColors}
-          theme={currentTheme}
         />
 
         <NativeUpdateModal

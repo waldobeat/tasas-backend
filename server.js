@@ -27,6 +27,8 @@ const {
     trackDownload,
     trackWebVisit,
     trackAppOpen,
+    getAppLikes,
+    trackAppLike,
     getPublicStats,
     getAdminStats,
     isFirebaseConnected
@@ -244,6 +246,29 @@ app.post('/api/admin/send-push', async (req, res) => {
     } catch (error) {
         console.error('Error in /api/admin/send-push:', error);
         res.status(500).json({ ok: false, error: error.message });
+    }
+});
+
+app.get('/api/app-like', async (req, res) => {
+    try {
+        const deviceId = String(req.query.deviceId || '').trim();
+        const data = await getAppLikes(deviceId);
+        res.json({ ok: true, ...data });
+    } catch (err) {
+        res.status(500).json({ ok: false, error: err.message });
+    }
+});
+
+app.post('/api/app-like', async (req, res) => {
+    try {
+        const deviceId = String(req.body?.deviceId || '').trim();
+        if (!deviceId) {
+            return res.status(400).json({ ok: false, error: 'deviceId requerido' });
+        }
+        const result = await trackAppLike(deviceId);
+        res.json(result);
+    } catch (err) {
+        res.status(500).json({ ok: false, error: err.message });
     }
 });
 

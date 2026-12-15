@@ -185,31 +185,48 @@ const SettingsMenu = ({
                             </View>
 
                             <View style={{ padding: scale(12), borderBottomWidth: 1, borderBottomColor: activeColors.border }}>
-                                <Text style={{ marginBottom: 10, color: activeColors.textDark, fontWeight: '700' }}>Personalizar Color</Text>
-                                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 15, justifyContent: 'center' }}>
-                                    {Object.values(THEMES).filter(t => !t.isChristmas).map(t => (
-                                        <TouchableOpacity
-                                            key={t.key}
-                                            onPress={() => changeTheme(t.key)}
-                                            style={{
-                                                width: 36,
-                                                height: 36,
-                                                borderRadius: 18,
-                                                backgroundColor: t.primary,
-                                                borderWidth: activeThemeKey === t.key ? 3 : 2,
-                                                borderColor: activeThemeKey === t.key ? activeColors.textDark : 'transparent',
-                                                justifyContent: 'center',
-                                                alignItems: 'center',
-                                                shadowColor: t.primary,
-                                                shadowOffset: { width: 0, height: 4 },
-                                                shadowOpacity: 0.3,
-                                                shadowRadius: 5,
-                                                elevation: 4
-                                            }}
-                                        >
-                                            {activeThemeKey === t.key && <Ionicons name="checkmark" size={20} color="white" />}
-                                        </TouchableOpacity>
-                                    ))}
+                                <Text style={{ marginBottom: 10, color: activeColors.textDark, fontWeight: '700' }}>🎨 Temas Modernos</Text>
+                                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                                    {Object.values(THEMES).filter(t => !t.isChristmas).map(t => {
+                                        const isSelected = activeThemeKey === t.key;
+                                        return (
+                                            <TouchableOpacity
+                                                key={t.key}
+                                                activeOpacity={0.8}
+                                                onPress={() => changeTheme(t.key)}
+                                                style={{
+                                                    width: '31%',
+                                                    flexDirection: 'row',
+                                                    alignItems: 'center',
+                                                    gap: 7,
+                                                    paddingVertical: 9,
+                                                    paddingHorizontal: 9,
+                                                    borderRadius: 13,
+                                                    backgroundColor: isSelected ? t.primary + '22' : activeColors.surface,
+                                                    borderWidth: 1.3,
+                                                    borderColor: isSelected ? t.primary : activeColors.border,
+                                                }}
+                                            >
+                                                <View style={{
+                                                    width: 14,
+                                                    height: 14,
+                                                    borderRadius: 7,
+                                                    backgroundColor: t.primary,
+                                                }} />
+                                                <Text
+                                                    numberOfLines={1}
+                                                    style={{
+                                                        flex: 1,
+                                                        fontSize: 11.5,
+                                                        fontWeight: isSelected ? '800' : '600',
+                                                        color: isSelected ? t.primary : activeColors.textDark,
+                                                    }}
+                                                >
+                                                    {t.label}
+                                                </Text>
+                                            </TouchableOpacity>
+                                        );
+                                    })}
                                 </View>
                             </View>
 
@@ -226,17 +243,6 @@ const SettingsMenu = ({
                                     <Text style={{ color: activeColors.secondary, fontSize: 11 }}>
                                         v{appVersion} · Canal: {updateChannel}
                                     </Text>
-                                </View>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                                onPress={() => { onOpenFinancePromo?.(); onClose(); }}
-                                style={{ flexDirection: 'row', alignItems: 'center', padding: scale(12), borderBottomWidth: 1, borderBottomColor: activeColors.border }}
-                            >
-                                <Ionicons name="rocket-outline" size={18} color="#34D399" style={{ marginRight: 12 }} />
-                                <View style={{ flex: 1 }}>
-                                    <Text style={{ color: activeColors.textDark, fontWeight: '600' }}>Próxima actualización</Text>
-                                    <Text style={{ color: activeColors.secondary, fontSize: 11 }}>Control financiero, Cashea, Krece y más</Text>
                                 </View>
                             </TouchableOpacity>
 

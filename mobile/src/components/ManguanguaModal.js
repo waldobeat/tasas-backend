@@ -34,7 +34,7 @@ const HISTORY_TTL_MS = 24 * 60 * 60 * 1000; // 24 horas por dispositivo
 const createWelcomeMessage = () => ({
     id: `welcome_${Date.now()}`,
     from: 'bot',
-    text: '¡Hola! Soy Manguangua, tu asistente de La Tasa.\n\nPregúntame tasas en vivo, conversiones (ej. "12$ en bolívares") o lleva tus finanzas diciéndome "Debo 26$ en Cashea" — ¡o envíame una captura con el botón 📷 de abajo para hacerlo más fácil!',
+    text: '¡Hola! Soy Manguangua, tu asistente de La Tasa.\n\nPregúntame tasas en vivo (BCV, Euro, Binance P2P), conversiones del día (ej. "12$ en bolívares" o "5000 bs a dólares") o cuánto ahorras según la brecha.',
     ts: Date.now(),
 });
 
@@ -556,17 +556,8 @@ const ManguanguaModal = ({
                         }}
                     />
 
-                    {/* Barra de escritura limpia + botón de escáner de captura */}
+                    {/* Barra de escritura limpia */}
                     <View style={[styles.composer, { backgroundColor: surface, borderTopColor: border }]}>
-                        <TouchableOpacity
-                            activeOpacity={0.85}
-                            onPress={handleScanScreenshot}
-                            disabled={isTyping}
-                            accessibilityLabel="Subir captura de deudas"
-                            style={[styles.cameraBtn, { backgroundColor: surfaceAlt, borderColor: border }]}
-                        >
-                            <Ionicons name="camera-outline" size={20} color={accent} />
-                        </TouchableOpacity>
                         <TextInput
                             value={input}
                             onChangeText={setInput}

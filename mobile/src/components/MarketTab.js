@@ -6,6 +6,7 @@ import * as Sharing from 'expo-sharing';
 import Sparkline from './Sparkline';
 import AirtmPromoCard from './AirtmPromoCard';
 import BrandLogo from './BrandLogo';
+import AppLikeCard from './AppLikeCard';
 import { formatNumber } from '../utils/helpers';
 
 const MarketTab = ({
@@ -254,7 +255,7 @@ const MarketTab = ({
                 </View>
             )}
 
-            {/* Publicidad Airtm oculta temporalmente */}
+            <AppLikeCard activeColors={activeColors} theme={theme} />
 
             <TouchableOpacity onPress={() => Linking.openURL('https://www.bcv.org.ve')} style={styles.sourceWrap}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 }}>

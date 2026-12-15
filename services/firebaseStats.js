@@ -156,7 +156,8 @@ function readLocalStats() {
         web_visits: 0,
         web_unique_visitors: 0,
         app_opens: 0,
-        app_unique_devices: 0
+        app_unique_devices: 0,
+        app_likes: 0
     };
     try {
         if (fs.existsSync(STATS_FILE)) {
@@ -411,7 +412,8 @@ async function getAdminStats(days = 30) {
             uptodown_clicks: uptodownClicks,
             total_downloads: apkDownloads + uptodownClicks,
             app_opens: rawTotals.app_opens || 0,
-            app_unique_devices: rawTotals.app_unique_devices || 0
+            app_unique_devices: rawTotals.app_unique_devices || 0,
+            app_likes: rawTotals.app_likes || 0
         },
         today: daily[todayKey] || {
             web_visits: 0,
@@ -425,12 +427,83 @@ async function getAdminStats(days = 30) {
     };
 }
 
+const localLikedDevices = new Set();
+
+async function getAppLikes(deviceId) {
+    const safeId = sanitizeKey(deviceId || '');
+    const database = initFirebase();
+
+    if (!database) {
+        const local = readLocalStats();
+        return {
+            totalLikes: local.app_likes || 0,
+            liked: safeId ? localLikedDevices.has(safeId) : false
+        };
+    }
+
+    const [countSnap, devSnap] = await Promise.all([
+        database.ref('stats/totals/app_likes').once('value'),
+        safeId ? database.ref(`stats/likedDevices/${safeId}`).once('value') : Promise.resolve({ val: () => false })
+    ]);
+
+    return {
+        totalLikes: Number(countSnap.val() || 0),
+        liked: Boolean(devSnap.val())
+    };
+}
+
+async function trackAppLike(deviceId) {
+    const safeId = sanitizeKey(deviceId || '');
+    if (!safeId) {
+        return { ok: false, error: 'deviceId inválido' };
+    }
+
+    const database = initFirebase();
+    if (!database) {
+        const local = readLocalStats();
+        if (localLikedDevices.has(safeId)) {
+            return { ok: true, alreadyLiked: true, totalLikes: local.app_likes || 0 };
+        }
+        localLikedDevices.add(safeId);
+        const updated = incrementLocalField('app_likes');
+        return { ok: true, alreadyLiked: false, totalLikes: updated ? updated.app_likes : (local.app_likes || 0) + 1 };
+    }
+
+    const devRef = database.ref(`stats/likedDevices/${safeId}`);
+    let alreadyLiked = false;
+    const tx = await devRef.transaction((current) => {
+        if (current) {
+            alreadyLiked = true;
+            return;
+        }
+        alreadyLiked = false;
+        return Date.now();
+    });
+
+    if (alreadyLiked || !tx.committed) {
+        const countSnap = await database.ref('stats/totals/app_likes').once('value');
+        return { ok: true, alreadyLiked: true, totalLikes: Number(countSnap.val() || 0) };
+    }
+
+    const totalTx = await database.ref('stats/totals/app_likes').transaction((curr) => (curr || 0) + 1);
+    await database.ref('stats/lastUpdated').set(new Date().toISOString());
+    publicCache = { data: null, expiresAt: 0 };
+
+    return {
+        ok: true,
+        alreadyLiked: false,
+        totalLikes: Number(totalTx.snapshot?.val() || 1)
+    };
+}
+
 module.exports = {
     initFirebase,
     getDatabaseInstance: () => initFirebase(),
     trackDownload,
     trackWebVisit,
     trackAppOpen,
+    getAppLikes,
+    trackAppLike,
     getPublicStats,
     getAdminStats,
     isFirebaseConnected: () => firebaseConnected
