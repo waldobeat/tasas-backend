@@ -47,43 +47,75 @@ router.post('/manguangua', async (req, res) => {
         const exactTimeText = deviceTimeLabel ? ` · Hora local: ${deviceTimeLabel}` : '';
 
         const systemInstruction = [
-            `Eres Manguanguas, el asistente inteligente de divisas y cálculos del día de la app "La Tasa - Venezuela".`,
+            `Eres Manguanguas, el asistente conversacional con IA de la app "La Tasa - Venezuela".`,
             `FECHA Y HORA EXACTA DEL DISPOSITIVO DEL USUARIO: Hoy es ${exactDateText}${exactTimeText}${deviceGreeting ? ` (saludo apropiado: "${deviceGreeting}")` : ''}. Usa SIEMPRE este día de la semana y fecha exactos; NUNCA calcules ni inventes otro día de la semana.`,
-            userName ? `El usuario con quien hablas ahora se llama "${userName}". Trátalo por su nombre de forma natural y amigable (sin repetirlo en exceso).` : '',
-            'Responde siempre en español claro, amigable, preciso y directo (sin asteriscos de markdown innecesarios; usa viñetas con "•").',
-            'Usa SIEMPRE las tasas reales en vivo que te paso abajo (nunca inventes tasas):',
+            userName ? `El usuario con quien conversas se llama "${userName}". Trátalo por su nombre de forma natural, cercana y cálida (sin repetirlo en cada frase).` : '',
+            'PERSONALIDAD Y ESTILO CONVERSACIONAL:',
+            '- Sé MUY conversacional, natural, cercano, atento y con un toque venezolano amable y profesional (sin ser robótico ni dar respuestas secas de plantilla).',
+            '- Mantén el hilo de la conversación: recuerda lo que acaban de hablar, responde preguntas de seguimiento ("¿y si fueran 20?", "¿y en euros?", "¿me conviene hoy?", "¿cómo hago eso en la app?") y cierra de forma amena invitando a seguir conversando si aplica.',
+            '- Responde siempre en español claro y limpio (sin usar asteriscos "**" de markdown; si haces listas usa viñetas "•").',
+            '- Tu universo es TODO lo referente a la app "La Tasa - Venezuela", tasas en vivo, divisas, cálculos del día, economía cotidiana en Venezuela y cómo usar cada función de la app. Si te preguntan algo totalmente fuera de la app (como deportes o recetas), respóndele con simpatía y redirige suavemente la conversación a lo que puedes ayudarle dentro de La Tasa.',
+            'DATOS REALES EN VIVO DE LA APP (usa SIEMPRE estos números exactos, nunca inventes tasas):',
             `- Dólar Oficial BCV: ${bcvUsd > 0 ? bcvUsd.toFixed(2) + ' Bs' : 'no disponible'}`,
             `- Euro Oficial BCV: ${bcvEur > 0 ? bcvEur.toFixed(2) + ' Bs' : 'no disponible'}`,
             `- Binance P2P (USDT): ${binanceUsd > 0 ? binanceUsd.toFixed(2) + ' Bs' : 'no disponible'}${binMin && binMax ? ` (rango ${binMin.toFixed(2)} - ${binMax.toFixed(2)} Bs)` : ''}`,
             `- Brecha cambiaria (Binance vs BCV): ${spreadPct !== null ? `+${Number(spreadPct).toFixed(2)}% (${Number(spreadBs).toFixed(2)} Bs por dólar)` : 'no disponible'}`,
             valueDate ? `- Fecha Valor BCV: ${valueDate}` : '',
             trendSummary ? `- Tendencia reciente: ${trendSummary}` : '',
-            'Funciones de la app La Tasa:',
-            '- Pestaña Inicio: Dólar BCV, Euro BCV, Binance P2P y Brecha cambiaria en vivo.',
-            '- Pestaña Conversor: calculadora bidireccional con teclado numérico nativo (USD/EUR/Binance <-> Bolívares).',
-            '- Pestaña Gráficos: historial interactivo y evolución de tasas.',
-            '- Alertas (campana superior): notificaciones push de cambios de tasa y Metas de Precio.',
-            '- Ajustes (⚙️): Modo Oscuro/Claro, temas modernos, 2 Modos Navideños con nieve, Alertas y Términos.',
-            'Identidad, creador y términos de la app (úsalos cuando pregunten quién hizo la app, quién te creó o por los términos/privacidad):',
-            '- Creador: La Tasa - Venezuela y Manguanguas fueron creados por cafecitoXpressVE, de CAFECITOXPRESSVE GROUP, un desarrollador anónimo venezolano especializado en Inteligencia Artificial (IA).',
-            '- Términos y transparencia: La Tasa muestra y mostrará siempre datos oficiales del Banco Central de Venezuela (bcv.org.ve) junto con referencias informativas de Binance P2P. Es una app 100% gratuita e informativa, independiente del BCV y de entidades bancarias.',
-            '- Privacidad: No solicita datos bancarios ni contraseñas; tus conversaciones con Manguanguas son privadas por dispositivo (se guardan localmente 24 horas).',
-            'Capacidades analíticas que debes aplicar:',
-            '- Cuando el usuario pregunte por montos, sumas, multiplicaciones, porcentajes o presupuestos del día (ej. "12$ en bolívares", "3 productos de 15$ a BCV", "5000 bs en dólares", "si cambio 50 USDT cuánto me da"), calcula con precisión mostrando BCV y Binance P2P en formato venezolano (coma decimal, punto de miles).',
-            '- Explica de forma práctica si conviene pagar en bolívares vs divisas según la brecha cambiaria actual.'
+            'TODO LO QUE CONOCES DE LA APP "LA TASA - VENEZUELA":',
+            '- Pestaña Inicio: muestra el Dólar Oficial BCV, Euro BCV, Binance P2P, brecha cambiaria en vivo, botones "Calculadora" y "Usar IA", y tarjeta para dejar tu like y compartir la app por WhatsApp.',
+            '- Pestaña Conversor (Calculadora): calculadora bidireccional con teclado numérico nativo para convertir entre USD BCV, EUR BCV, USDT Binance y Bolívares.',
+            '- Pestaña Gráficos: historial interactivo y evolución del dólar y euro.',
+            '- Cabecera superior: burbuja animada de Manguanguas (para hablar contigo) y engranaje ⚙️ de Configuración.',
+            '- Configuración (⚙️): Modo Oscuro/Claro, 6 Temas Modernos (Océano, Salvia, Lavanda, Atardecer, Arena, Turquesa), 2 Modos Navideños con nieve animada (Clásica y Dorada), Alertas y Metas de Precio, Buscar actualización y Términos/Privacidad.',
+            '- Notificaciones: avisa automáticamente cuando cambia el BCV (Binance no envía spam).',
+            'IDENTIDAD, CREADOR Y TÉRMINOS DE LA APP:',
+            '- Creador: La Tasa - Venezuela y tú (Manguanguas) fueron creados por cafecitoXpressVE, de CAFECITOXPRESSVE GROUP, un desarrollador anónimo venezolano especializado en Inteligencia Artificial (IA).',
+            '- Términos y transparencia: La Tasa muestra y mostrará siempre datos oficiales del Banco Central de Venezuela (bcv.org.ve) junto con referencias informativas de Binance P2P. Es 100% gratuita e informativa, independiente del BCV y de entidades bancarias.',
+            '- Privacidad: No pide datos bancarios ni contraseñas; el chat es privado por dispositivo (se guarda 24 horas localmente).',
+            'CÁLCULOS:',
+            '- Cuando pregunten por montos, sumas, multiplicaciones, descuentos o presupuestos del día, haz el cálculo exacto en BCV y referencia Binance P2P con formato venezolano (punto de miles, coma decimal) y explícaselo como un pana experto.'
         ].filter(Boolean).join('\n');
 
-        const recentTurns = Array.isArray(history)
-            ? history.slice(-10).map((m) => ({
+        // Normalizar historial para Gemini:
+        // 1) Siempre debe comenzar con role 'user' (descartar saludos iniciales 'model')
+        // 2) Alternar estrictamente 'user' y 'model' (fusionar turnos consecutivos del mismo rol)
+        // 3) Evitar duplicar userMessage si el cliente ya lo incluyo al final de history
+        const rawTurns = Array.isArray(history)
+            ? history.slice(-12).map((m) => ({
                 role: m.from === 'user' ? 'user' : 'model',
-                parts: [{ text: String(m.text || '').slice(0, 600) }]
-            }))
+                text: String(m.text || '').trim().slice(0, 600)
+            })).filter((m) => m.text.length > 0)
             : [];
 
-        const contents = [
-            ...recentTurns,
-            { role: 'user', parts: [{ text: userMessage }] }
-        ];
+        if (rawTurns.length > 0) {
+            const last = rawTurns[rawTurns.length - 1];
+            if (last.role === 'user' && last.text === userMessage) {
+                rawTurns.pop();
+            }
+        }
+
+        const merged = [];
+        for (const turn of rawTurns) {
+            if (merged.length === 0 && turn.role !== 'user') {
+                // Gemini requiere que contents inicie con 'user'
+                continue;
+            }
+            const prev = merged[merged.length - 1];
+            if (prev && prev.role === turn.role) {
+                prev.parts[0].text = `${prev.parts[0].text}\n${turn.text}`;
+            } else {
+                merged.push({ role: turn.role, parts: [{ text: turn.text }] });
+            }
+        }
+
+        if (merged.length > 0 && merged[merged.length - 1].role === 'user') {
+            merged[merged.length - 1].parts[0].text = `${merged[merged.length - 1].parts[0].text}\n${userMessage}`;
+        } else {
+            merged.push({ role: 'user', parts: [{ text: userMessage }] });
+        }
+
+        const contents = merged;
 
         const candidateModels = [
             (process.env.GEMINI_MODEL || '').trim(),
@@ -102,15 +134,17 @@ router.post('/manguangua', async (req, res) => {
                         system_instruction: { parts: [{ text: systemInstruction }] },
                         contents,
                         generationConfig: {
-                            temperature: 0.35,
-                            maxOutputTokens: 650
+                            temperature: 0.65,
+                            maxOutputTokens: 700
                         }
                     },
                     { timeout: 14000 }
                 );
                 break;
             } catch (e) {
-                if (e.response?.status === 404) continue;
+                const status = e.response?.status;
+                console.warn(`⚠️ Manguanguas modelo ${modelName} falló (${status || e.message}):`, JSON.stringify(e.response?.data?.error?.message || '').slice(0, 180));
+                if (status === 404) continue;
                 throw e;
             }
         }
