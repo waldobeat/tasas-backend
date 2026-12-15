@@ -135,7 +135,10 @@ router.post('/manguangua', async (req, res) => {
                         contents,
                         generationConfig: {
                             temperature: 0.65,
-                            maxOutputTokens: 700
+                            maxOutputTokens: 900,
+                            thinkingConfig: {
+                                thinkingBudget: 0
+                            }
                         }
                     },
                     { timeout: 14000 }
