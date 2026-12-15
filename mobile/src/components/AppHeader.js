@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, Image, TouchableOpacity, StyleSheet } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { View, Text, Image, TouchableOpacity, StyleSheet, Animated, Easing } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import BrandLogo from './BrandLogo';
 
@@ -25,6 +25,90 @@ const AppHeader = ({
     const textSub = activeColors?.secondary || '#9CA7BA';
     const border = activeColors?.border || 'rgba(255,255,255,0.08)';
 
+    // Movimiento llamativo continuo en la burbuja de Manguanguas (anillo pulsante + rebote + balanceo)
+    const ringAnim = useRef(new Animated.Value(0)).current;
+    const bounceAnim = useRef(new Animated.Value(0)).current;
+    const wiggleAnim = useRef(new Animated.Value(0)).current;
+
+    useEffect(() => {
+        const ringLoop = Animated.loop(
+            Animated.sequence([
+                Animated.timing(ringAnim, {
+                    toValue: 1,
+                    duration: 1500,
+                    easing: Easing.out(Easing.quad),
+                    useNativeDriver: true,
+                }),
+                Animated.timing(ringAnim, {
+                    toValue: 0,
+                    duration: 0,
+                    useNativeDriver: true,
+                }),
+                Animated.delay(400),
+            ])
+        );
+
+        const bounceLoop = Animated.loop(
+            Animated.sequence([
+                Animated.timing(bounceAnim, {
+                    toValue: 1,
+                    duration: 700,
+                    easing: Easing.inOut(Easing.sin),
+                    useNativeDriver: true,
+                }),
+                Animated.timing(bounceAnim, {
+                    toValue: 0,
+                    duration: 700,
+                    easing: Easing.inOut(Easing.sin),
+                    useNativeDriver: true,
+                }),
+            ])
+        );
+
+        const wiggleLoop = Animated.loop(
+            Animated.sequence([
+                Animated.delay(1000),
+                Animated.timing(wiggleAnim, { toValue: 1, duration: 110, useNativeDriver: true }),
+                Animated.timing(wiggleAnim, { toValue: -1, duration: 110, useNativeDriver: true }),
+                Animated.timing(wiggleAnim, { toValue: 0.7, duration: 100, useNativeDriver: true }),
+                Animated.timing(wiggleAnim, { toValue: -0.7, duration: 100, useNativeDriver: true }),
+                Animated.timing(wiggleAnim, { toValue: 0, duration: 100, useNativeDriver: true }),
+                Animated.delay(1400),
+            ])
+        );
+
+        ringLoop.start();
+        bounceLoop.start();
+        wiggleLoop.start();
+
+        return () => {
+            ringLoop.stop();
+            bounceLoop.stop();
+            wiggleLoop.stop();
+        };
+    }, [ringAnim, bounceAnim, wiggleAnim]);
+
+    const ringScale = ringAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [1, 1.48],
+    });
+    const ringOpacity = ringAnim.interpolate({
+        inputRange: [0, 0.2, 1],
+        outputRange: [0.65, 0.5, 0],
+    });
+    const floatY = bounceAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0, -3.5],
+    });
+    const avatarScale = bounceAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [1, 1.07],
+    });
+    const avatarRotate = wiggleAnim.interpolate({
+        inputRange: [-1, 0, 1],
+        outputRange: ['-11deg', '0deg', '11deg'],
+    });
+
     return (
         <View style={styles.header}>
             <View style={styles.leftCol}>
@@ -46,15 +130,48 @@ const AppHeader = ({
             </View>
 
             <View style={styles.actions}>
-                <TouchableOpacity
-                    activeOpacity={0.82}
-                    onPress={onOpenManguangua}
-                    accessibilityLabel="Abrir Manguanguas IA"
-                    style={[styles.manguanguaBtn, { backgroundColor: surface, borderColor: accent }]}
-                >
-                    <Image source={MANGUANGUA_AVATAR} style={styles.manguanguaImg} />
-                    <View style={[styles.onlineDot, { borderColor: surface }]} />
-                </TouchableOpacity>
+                <View style={styles.manguanguaWrap}>
+                    {/* Anillo luminoso expansivo */}
+                    <Animated.View
+                        pointerEvents="none"
+                        style={[
+                            styles.pulseRing,
+                            {
+                                borderColor: accent,
+                                opacity: ringOpacity,
+                                transform: [{ scale: ringScale }],
+                            },
+                        ]}
+                    />
+
+                    <Animated.View
+                        style={{
+                            transform: [
+                                { translateY: floatY },
+                                { rotate: avatarRotate },
+                                { scale: avatarScale },
+                            ],
+                        }}
+                    >
+                        <TouchableOpacity
+                            activeOpacity={0.82}
+                            onPress={onOpenManguangua}
+                            accessibilityLabel="Abrir Manguanguas IA"
+                            style={[
+                                styles.manguanguaBtn,
+                                {
+                                    backgroundColor: surface,
+                                    borderColor: accent,
+                                    shadowColor: accent,
+                                },
+                            ]}
+                        >
+                            <Image source={MANGUANGUA_AVATAR} style={styles.manguanguaImg} />
+                            <View style={[styles.onlineDot, { borderColor: surface }]} />
+                            <Text style={styles.sparkleTiny}>✨</Text>
+                        </TouchableOpacity>
+                    </Animated.View>
+                </View>
 
                 <TouchableOpacity
                     activeOpacity={0.8}
@@ -102,21 +219,39 @@ const styles = StyleSheet.create({
     actions: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 8,
+        gap: 10,
     },
-    manguanguaBtn: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        borderWidth: 1.8,
+    manguanguaWrap: {
+        width: 44,
+        height: 44,
         alignItems: 'center',
         justifyContent: 'center',
         position: 'relative',
     },
+    pulseRing: {
+        position: 'absolute',
+        width: 42,
+        height: 42,
+        borderRadius: 21,
+        borderWidth: 2,
+    },
+    manguanguaBtn: {
+        width: 42,
+        height: 42,
+        borderRadius: 21,
+        borderWidth: 2,
+        alignItems: 'center',
+        justifyContent: 'center',
+        position: 'relative',
+        shadowOffset: { width: 0, height: 0 },
+        shadowOpacity: 0.55,
+        shadowRadius: 8,
+        elevation: 6,
+    },
     manguanguaImg: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
+        width: 37,
+        height: 37,
+        borderRadius: 18.5,
     },
     onlineDot: {
         position: 'absolute',
@@ -127,6 +262,12 @@ const styles = StyleSheet.create({
         borderRadius: 5.5,
         backgroundColor: '#22C55E',
         borderWidth: 2,
+    },
+    sparkleTiny: {
+        position: 'absolute',
+        top: -5,
+        left: -4,
+        fontSize: 11,
     },
     circleBtn: {
         width: 40,
